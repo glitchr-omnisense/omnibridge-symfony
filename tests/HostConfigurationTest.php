@@ -269,7 +269,8 @@ final class HostConfigurationTest extends TestCase
         $builder->registerExtension($webauthn);
         $builder->loadFromExtension('webauthn', ['creation_profiles' => ['default' => ['rp' => ['id' => 'example.org']]]]);
         HostConfiguration::prepend($builder, false);
-        $configs = $builder->getExtensionConfig('webauthn');
+        $configs = array_values(array_filter($builder->getExtensionConfig('webauthn'), 'is_array'));
+        self::assertCount(2, $configs);
         self::assertSame([], $configs[0]['creation_profiles'] ?? null);
         self::assertSame(['default' => ['rp' => ['id' => 'example.org']]], $configs[1]['creation_profiles'] ?? null, 'the site\'s profiles as it wrote them');
     }
