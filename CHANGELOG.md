@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-11-30
+
+### Fixed
+- `omnibridge:schema:create` under doctrine/dbal 4.6, whose `TypeRegistry` has no `getMap()` any more: the types are read by
+  name (`Type::getTypesMap()`), on any DBAL 4.
+
 ## [2.0.0] - 2026-11-14
 
 For omnisense/omnibase 6.0, which removes the former names of the classes it moved here (`conflict`:

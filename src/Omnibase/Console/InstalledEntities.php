@@ -46,7 +46,9 @@ final class InstalledEntities
         }
 
         $types = [];
-        foreach (Type::getTypeRegistry()->getMap() as $name => $type) {
+        // By name: DBAL 4.6's registry has no getMap().
+        foreach (array_keys(Type::getTypesMap()) as $name) {
+            $type = Type::getType($name);
             if (method_exists($type, 'enumeration')) {
                 $types[$name] = $type->enumeration();
             }
