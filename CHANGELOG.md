@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-11-30
+
+### Fixed
+- `omnibridge:schema:create` under doctrine/dbal 4.6, whose `TypeRegistry` has no `getMap()` any more: the types are read by
+  name (`Type::getTypesMap()`), on any DBAL 4.
+
 ## [1.1.2] - 2026-11-14
 
 ### Fixed: a moved form type works under its former name too
