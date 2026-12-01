@@ -3,9 +3,9 @@
 namespace Base\Subscriber;
 
 use Base\Demo\DemoAccountRegistry;
+use Base\Demo\DemoSecrets;
 use Base\Routing\AdvancedRouterInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -32,11 +32,10 @@ use Symfony\Component\Security\Http\Event\CheckPassportEvent;
  *    its password is base.demo.admin_password (DEMO_ADMIN_PASSWORD by
  *    default), the one given to whoever is shown the back office.
  *
- * What is typed is compared with the secret, the password stored in the
- * database is not looked at. While a tier's secret is not set, its accounts
- * cannot sign in at all, by any means - unless base.demo.identifier_passwords
- * is on (omnibase 7.3): then such an account signs in with its own
- * identifier as password, as the public ones do.
+ * What is typed is compared with what Base\Demo\DemoSecrets gives the
+ * account (its tier's secret, or its identifier with
+ * base.demo.identifier_passwords): the password stored in the database is not
+ * looked at. Without one, the account cannot sign in at all, by any means.
  *
  * And no other account opens the back office, whatever its roles give it
  * elsewhere (the kitchen's ROLE_STAFF reading the orders under /admin): a
@@ -46,11 +45,9 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
 {
     public function __construct(
         private readonly DemoAccountRegistry $accounts,
-        #[Autowire('%base.demo.superadmin_password%')] private readonly ?string $password = null,
-        #[Autowire('%base.demo.admin_password%')] private readonly ?string $adminPassword = null,
+        private readonly DemoSecrets $secrets,
         #[Autowire(service: 'advanced_router')] private readonly ?AdvancedRouterInterface $router = null,
         private readonly ?TokenStorageInterface $tokens = null,
-        private readonly ?ContainerBagInterface $parameters = null,
     ) {
     }
 
@@ -96,18 +93,11 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
             return; // nobody of that name: the sign-in fails as usual
         }
 
-        if ($this->accounts->isSuperAdmin($user)) {
-            $secret = $this->password;
-        } elseif ($this->accounts->isAdministrator($user)) {
-            $secret = $this->adminPassword;
-        } else {
-            return;
+        $secret = $this->secrets->for($user);
+        if (false === $secret) {
+            return; // no account of the back office: its own password
         }
-
-        if ((null === $secret || '' === $secret) && $this->identifierPasswords()) {
-            $secret = $user->getUserIdentifier();
-        }
-        if (null === $secret || '' === $secret) {
+        if (null === $secret) {
             throw new CustomUserMessageAuthenticationException('This account is not available in the demonstration.');
         }
 
@@ -126,15 +116,5 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
         }
 
         $credentials->markResolved();
-    }
-
-    /** base.demo.identifier_passwords, where the core declares it (omnibase 7.3 on). */
-    private function identifierPasswords(): bool
-    {
-        if (null === $this->parameters || !$this->parameters->has('base.demo.identifier_passwords')) {
-            return false;
-        }
-
-        return (bool) filter_var($this->parameters->get('base.demo.identifier_passwords'), \FILTER_VALIDATE_BOOL);
     }
 }

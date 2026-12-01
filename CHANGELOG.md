@@ -2,9 +2,9 @@
 
 ## [3.3.0]
 
-- `DemoBackOfficeSubscriber`: with omnisense/omnibase 7.3's `base.demo.identifier_passwords` on, an account of the
-  back office whose secret is not set signs in with its own identifier as password (read where the core declares
-  the parameter: an older core changes nothing).
+- `DemoBackOfficeSubscriber` asks omnisense/omnibase 7.3's `Base\Demo\DemoSecrets` what an account of the back office
+  signs in with in a demonstration (its tier's secret, or its identifier with `base.demo.identifier_passwords`): the
+  rule is the core's alone, no more a copy here. Conflicts with omnisense/omnibase < 7.3.
 
 ## [3.2.0]
 

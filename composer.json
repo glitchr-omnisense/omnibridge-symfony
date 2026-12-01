@@ -65,6 +65,7 @@
         "symfony/translation": "^6.0|^7.0|^8.0"
     },
     "conflict": {
+        "omnisense/omnibase": "<7.3",
         "omnibridge/doctrine": "<4.0"
     },
     "suggest": {
