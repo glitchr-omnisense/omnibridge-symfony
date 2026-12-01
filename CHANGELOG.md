@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.3.0]
+
+- `DemoBackOfficeSubscriber`: with omnisense/omnibase 7.3's `base.demo.identifier_passwords` on, an account of the
+  back office whose secret is not set signs in with its own identifier as password (read where the core declares
+  the parameter: an older core changes nothing).
+
 ## [3.2.0]
 
 Additive, for omnisense/omnibase 7.2 (Doctrine dispensable for a package's entities):

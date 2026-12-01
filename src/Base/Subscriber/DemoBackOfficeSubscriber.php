@@ -5,6 +5,7 @@ namespace Base\Subscriber;
 use Base\Demo\DemoAccountRegistry;
 use Base\Routing\AdvancedRouterInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\ParameterBag\ContainerBagInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -33,7 +34,9 @@ use Symfony\Component\Security\Http\Event\CheckPassportEvent;
  *
  * What is typed is compared with the secret, the password stored in the
  * database is not looked at. While a tier's secret is not set, its accounts
- * cannot sign in at all, by any means.
+ * cannot sign in at all, by any means - unless base.demo.identifier_passwords
+ * is on (omnibase 7.3): then such an account signs in with its own
+ * identifier as password, as the public ones do.
  *
  * And no other account opens the back office, whatever its roles give it
  * elsewhere (the kitchen's ROLE_STAFF reading the orders under /admin): a
@@ -47,6 +50,7 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
         #[Autowire('%base.demo.admin_password%')] private readonly ?string $adminPassword = null,
         #[Autowire(service: 'advanced_router')] private readonly ?AdvancedRouterInterface $router = null,
         private readonly ?TokenStorageInterface $tokens = null,
+        private readonly ?ContainerBagInterface $parameters = null,
     ) {
     }
 
@@ -100,6 +104,9 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
             return;
         }
 
+        if ((null === $secret || '' === $secret) && $this->identifierPasswords()) {
+            $secret = $user->getUserIdentifier();
+        }
         if (null === $secret || '' === $secret) {
             throw new CustomUserMessageAuthenticationException('This account is not available in the demonstration.');
         }
@@ -119,5 +126,15 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
         }
 
         $credentials->markResolved();
+    }
+
+    /** base.demo.identifier_passwords, where the core declares it (omnibase 7.3 on). */
+    private function identifierPasswords(): bool
+    {
+        if (null === $this->parameters || !$this->parameters->has('base.demo.identifier_passwords')) {
+            return false;
+        }
+
+        return (bool) filter_var($this->parameters->get('base.demo.identifier_passwords'), \FILTER_VALIDATE_BOOL);
     }
 }
