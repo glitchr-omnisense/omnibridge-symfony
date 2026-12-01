@@ -20,7 +20,7 @@ use Symfony\Component\Security\Http\Authentication\UserAuthenticatorInterface;
  * page sends - the sign-in page's note fills the form instead.
  *
  * Which account, if any, is omnibase's DemoSignIn's decision (plan "omnibase agnostic", step F5e slice 5):
- * the `demo` environment (base.demo.enabled on), the token, a declared account that opens no back office. The route
+ * the `demo` environment, the token, a declared account that opens no back office. The route
  * exists in the `demo` environment only (Base\Demo\DemoMode::ENVIRONMENT); the sign-in is Symfony's authenticator.
  */
 class DemoController extends AbstractController

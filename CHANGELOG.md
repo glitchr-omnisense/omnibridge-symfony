@@ -11,8 +11,6 @@ rules the package's - and is registered only where the package (or a 7.x core) h
   `security_loginDemo`, names the `demo` environment as a string).
 - `BaseExtension::prepend()` gives the package's `templates/` to Twig under `@Base` (`@Base/demo/*`, still rewritten
   under `templates/bundles/BaseBundle/demo/`) and its `translations/` to the translator (the `demo` domain).
-- With omnibridge/demo's `base.demo.enabled` off, the subscribers, the account lock and the one-click route find the
-  package's rules silent: the site as if it were absent.
 - Suggests omnibridge/demo.
 
 ## [3.3.0]

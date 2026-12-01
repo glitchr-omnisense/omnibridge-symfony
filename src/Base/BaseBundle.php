@@ -400,7 +400,7 @@ class BaseBundle extends AbstractBaseBundle
         // The demonstration (omnibridge/demo, where it is installed) refuses to
         // start in debug or on the production database (its docs/demo.md):
         // asked here, for a page as for a command, before anything is read or
-        // written. Switched off (base.demo.enabled), DemoGuard lets it be.
+        // written.
         if (class_exists(DemoMode::class) && DemoMode::ENVIRONMENT === $this->container->getParameter('kernel.environment') && $this->container->has(DemoGuard::class)) {
             $this->container->get(DemoGuard::class)->check();
         }
