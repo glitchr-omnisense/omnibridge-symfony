@@ -115,7 +115,8 @@ EOF);
                 sessions: (bool) $input->getOption('sessions'),
                 phpInfo: $this->router->isDebug(),
                 hostFallback: (bool) $this->router->getHostFallback(),
-                customMetadataFactory: $this->entityManager->getMetadataFactory() instanceof ClassMetadataFactory,
+                // No entity manager (no persistence, or Eloquent's): not asked.
+                customMetadataFactory: null !== $this->entityManager ? $this->entityManager->getMetadataFactory() instanceof ClassMetadataFactory : null,
             ),
             fn (): int => $this->cacheClearCommand->execute($input, $output),
             fn () => (new Process(['php', 'bin/console', 'cache:clear']))->setWorkingDirectory($this->projectDir)->mustRun(),

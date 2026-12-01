@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `cache:clear` without an entity manager (no persistence installed, or omnibridge/eloquent's): the metadata factory is
+  asked only of Doctrine's (`CacheClearInput::$customMetadataFactory` null otherwise); it called
+  `getMetadataFactory()` on null, so omnisense/omnibase without persistence could not clear its cache.
+
 ## [3.3.0]
 
 - `DemoBackOfficeSubscriber` asks omnisense/omnibase 7.3's `Base\Demo\DemoSecrets` what an account of the back office
