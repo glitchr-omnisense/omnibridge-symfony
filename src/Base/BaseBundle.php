@@ -397,10 +397,11 @@ class BaseBundle extends AbstractBaseBundle
         Locator::setProjectDir($this->container->getParameter('kernel.project_dir'));
         Locator::setEnvironment($this->container->getParameter('kernel.environment'));
 
-        // The demonstration refuses to start in debug or on the production
-        // database (docs/20-architecture/demo.md): asked here, for a page as
-        // for a command, before anything is read or written.
-        if (DemoMode::ENVIRONMENT === $this->container->getParameter('kernel.environment') && $this->container->has(DemoGuard::class)) {
+        // The demonstration (omnibridge/demo, where it is installed) refuses to
+        // start in debug or on the production database (its docs/demo.md):
+        // asked here, for a page as for a command, before anything is read or
+        // written. Switched off (base.demo.enabled), DemoGuard lets it be.
+        if (class_exists(DemoMode::class) && DemoMode::ENVIRONMENT === $this->container->getParameter('kernel.environment') && $this->container->has(DemoGuard::class)) {
             $this->container->get(DemoGuard::class)->check();
         }
 

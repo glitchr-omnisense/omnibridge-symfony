@@ -131,6 +131,18 @@ class BaseExtension extends AbstractBaseExtension implements PrependExtensionInt
             ]]]]);
         }
 
+        // omnibridge/demo (omnibase 8.0), where it is installed: its templates under @Base (@Base/demo/*, which a
+        // site's templates/bundles/BaseBundle/demo/ still rewrites) and its catalogues (the `demo` domain).
+        if (class_exists('Base\Demo\DemoMode')) {
+            $demo = \dirname((string) (new \ReflectionClass('Base\Demo\DemoMode'))->getFileName(), 3);
+            if ($builder->hasExtension('twig') && is_dir($demo.'/templates')) {
+                $builder->prependExtensionConfig('twig', ['paths' => [$demo.'/templates' => 'Base']]);
+            }
+            if ($builder->hasExtension('framework') && is_dir($demo.'/translations')) {
+                $builder->prependExtensionConfig('framework', ['translator' => ['paths' => [$demo.'/translations']]]);
+            }
+        }
+
         // symfony/ux-twig-component is a suggestion since 4.0.
         if ($builder->hasExtension('twig_component')) {
             $builder->prependExtensionConfig('twig_component', [

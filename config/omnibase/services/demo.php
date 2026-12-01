@@ -8,7 +8,9 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 /*
- * The `demo` environment (docs/20-architecture/demo.md).
+ * The `demo` environment: omnibridge/demo's (omnibase 8.0, its docs/demo.md), hooked into Symfony here where it is
+ * installed - nothing is registered without it. The package's rules are framework-free; what Symfony answers (its
+ * events, its sign-in form, its console) stays this bridge's, as Laravel's stays omnibridge/laravel's.
  *
  * What declares and creates the demonstration accounts exists everywhere:
  * the fixtures of dev and test build the same accounts. What acts on them -
@@ -17,8 +19,13 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  * environment these services are not in the container at all.
  */
 return static function (ContainerConfigurator $container, ContainerBuilder $builder): void {
-    // The core's (Base\Services, group "demo"; plan "omnibase agnostic", step F5e slice 4): the mode, the accounts'
-    // registry and factory, the guard, and in `demo` only the two secrets where omniauth checks the password.
+    if (!class_exists(DemoMode::class)) {
+        return;
+    }
+
+    // The package's list, the core's group "demo" (Base\Services; plan "omnibase agnostic", step F5e slice 4): the
+    // mode, the accounts' registry and factory, the guard, and in `demo` only the two secrets where omniauth checks the
+    // password.
     Declarations::group($builder, 'demo');
 
     $services = $container->services();

@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.4.0]
+
+For omnisense/omnibase 8.0, which moved the demonstration out of the core into **omnibridge/demo** (its classes still
+`Base\Demo\*`); still for 7.3. The demonstration's Symfony side stays here - one owner for what Symfony answers, the
+rules the package's - and is registered only where the package (or a 7.x core) has it:
+
+- `config/omnibase/services/demo.php` registers nothing without `Base\Demo\DemoMode`; `BaseBundle::boot()` asks
+  `DemoGuard` only then; `ControllerLoader` leaves `DemoController` out without `Base\Demo\DemoSignIn` (its route,
+  `security_loginDemo`, names the `demo` environment as a string).
+- `BaseExtension::prepend()` gives the package's `templates/` to Twig under `@Base` (`@Base/demo/*`, still rewritten
+  under `templates/bundles/BaseBundle/demo/`) and its `translations/` to the translator (the `demo` domain).
+- With omnibridge/demo's `base.demo.enabled` off, the subscribers, the account lock and the one-click route find the
+  package's rules silent: the site as if it were absent.
+- Suggests omnibridge/demo.
+
 ## [3.3.0]
 
 - `DemoBackOfficeSubscriber` asks omnisense/omnibase 7.3's `Base\Demo\DemoSecrets` what an account of the back office
