@@ -2,7 +2,7 @@
 
 namespace Base\Subscriber;
 
-use Base\Demo\DemoAccountRegistry;
+use Base\Demo\DemoSafeguards;
 use Base\Demo\DemoSecrets;
 use Base\Routing\AdvancedRouterInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -19,33 +19,20 @@ use Symfony\Component\Security\Http\Authenticator\Passport\Credentials\PasswordC
 use Symfony\Component\Security\Http\Event\CheckPassportEvent;
 
 /**
- * The back office in a demonstration (registered in the `demo` environment
- * only): open to nobody with a password everyone knows. Two tiers, a secret
- * each:
+ * The back office in a demonstration (registered in the `demo` environment only), hooked where Symfony signs someone
+ * in and answers a page; the rules are omnibase's:
  *
- *  - the super-administrator, never a demonstration account, and never signed
- *    in with the password the fixtures gave it ("glitchr" / "glitchr"): its
- *    password is base.demo.superadmin_password (DEMO_SUPERADMIN_PASSWORD by
- *    default);
- *  - an account that opens the back office (base.demo.admin_roles - the
- *    shop's, the practice's, declared as a demonstration account or not):
- *    its password is base.demo.admin_password (DEMO_ADMIN_PASSWORD by
- *    default), the one given to whoever is shown the back office.
- *
- * What is typed is compared with what Base\Demo\DemoSecrets gives the
- * account (its tier's secret, or its identifier with
- * base.demo.identifier_passwords): the password stored in the database is not
- * looked at. Without one, the account cannot sign in at all, by any means.
- *
- * And no other account opens the back office, whatever its roles give it
- * elsewhere (the kitchen's ROLE_STAFF reading the orders under /admin): a
- * page of it answers 403 to anyone signed in below base.demo.admin_roles.
+ *  - the password an account of the back office signs in with is Base\Demo\DemoSecrets' (its tier's secret, or its
+ *    identifier with base.demo.identifier_passwords), compared before the stored one is (a copy of the production's,
+ *    never looked at); without one it cannot sign in at all, by any means;
+ *  - a page of the back office (/admin, or the router's admin pages) answers 403 to whoever
+ *    Base\Demo\DemoSafeguards::refusesBackOffice() refuses.
  */
 class DemoBackOfficeSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly DemoAccountRegistry $accounts,
         private readonly DemoSecrets $secrets,
+        private readonly DemoSafeguards $safeguards,
         #[Autowire(service: 'advanced_router')] private readonly ?AdvancedRouterInterface $router = null,
         private readonly ?TokenStorageInterface $tokens = null,
     ) {
@@ -68,8 +55,7 @@ class DemoBackOfficeSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $user = $this->tokens->getToken()?->getUser();
-        if (null === $user || $this->accounts->isAdministrator($user)) {
+        if (!$this->safeguards->refusesBackOffice($this->tokens->getToken()?->getUser())) {
             return;
         }
 

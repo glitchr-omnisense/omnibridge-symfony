@@ -5,6 +5,8 @@
 - `DemoBackOfficeSubscriber` asks omnisense/omnibase 7.3's `Base\Demo\DemoSecrets` what an account of the back office
   signs in with in a demonstration (its tier's secret, or its identifier with `base.demo.identifier_passwords`): the
   rule is the core's alone, no more a copy here. Conflicts with omnisense/omnibase < 7.3.
+- `DemoSubscriber` and `DemoBackOfficeSubscriber`'s 403 hook omnibase 7.3's `Base\Demo\DemoSafeguards` (`headers()`,
+  `refusesMail()`, `refusesBackOffice()`): no rule of the demonstration's left in this bridge.
 
 ## [3.2.0]
 

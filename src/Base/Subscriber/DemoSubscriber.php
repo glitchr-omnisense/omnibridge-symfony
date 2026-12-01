@@ -2,6 +2,8 @@
 
 namespace Base\Subscriber;
 
+use Base\Demo\DemoAccountRegistry;
+use Base\Demo\DemoSafeguards;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
@@ -10,21 +12,19 @@ use Symfony\Component\Mailer\Event\MessageEvent;
 use Symfony\Component\Mime\Email;
 
 /**
- * Two of the demonstration's safeguards (registered in the `demo`
- * environment only, config/services/demo.php):
+ * Two of the demonstration's safeguards (registered in the `demo` environment only, config/services/demo.php), hooked
+ * where Symfony answers a page and hands an e-mail over; the rules are omnibase's Base\Demo\DemoSafeguards:
  *
- *  - no page of a demonstration is indexed: `X-Robots-Tag: noindex, nofollow`
- *    on every response;
- *  - no e-mail leaves it. Every message is refused where the mailer hands it
- *    over - as it is queued and as it is sent - whatever transport MAILER_DSN
- *    names: a visitor signed in as "patient" types any address in a form,
- *    and a demonstration must not write to it. What would have gone is
- *    logged (recipients and subject, not the body).
+ *  - its headers() on every response (no page indexed);
+ *  - an e-mail it refuses (refusesMail()) rejected where the mailer hands it over - as it is queued and as it is
+ *    sent - whatever transport MAILER_DSN names. What would have gone is logged (recipients and subject, not the body).
  */
 class DemoSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly ?LoggerInterface $logger = null)
-    {
+    public function __construct(
+        private readonly DemoSafeguards $safeguards = new DemoSafeguards(new DemoAccountRegistry()),
+        private readonly ?LoggerInterface $logger = null,
+    ) {
     }
 
     public static function getSubscribedEvents(): array
@@ -38,12 +38,14 @@ class DemoSubscriber implements EventSubscriberInterface
 
     public function onResponse(ResponseEvent $event): void
     {
-        $event->getResponse()->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        foreach ($this->safeguards->headers() as $name => $value) {
+            $event->getResponse()->headers->set($name, $value);
+        }
     }
 
     public function onMessage(MessageEvent $event): void
     {
-        if ($event->isRejected()) {
+        if ($event->isRejected() || !$this->safeguards->refusesMail()) {
             return;
         }
 
