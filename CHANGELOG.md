@@ -20,6 +20,9 @@ rules the package's - and is registered only where the package (or a 7.x core) h
   rule is the core's alone, no more a copy here. Conflicts with omnisense/omnibase < 7.3.
 - `DemoSubscriber` and `DemoBackOfficeSubscriber`'s 403 hook omnibase 7.3's `Base\Demo\DemoSafeguards` (`headers()`,
   `refusesMail()`, `refusesBackOffice()`): no rule of the demonstration's left in this bridge.
+- `cache:clear` without an entity manager (no persistence installed, or omnibridge/eloquent's): the metadata factory is
+  asked only of Doctrine's (`CacheClearInput::$customMetadataFactory` null otherwise); it called
+  `getMetadataFactory()` on null, so omnisense/omnibase without persistence could not clear its cache.
 
 ## [3.2.0]
 
