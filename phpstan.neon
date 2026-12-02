@@ -29,6 +29,7 @@ parameters:
         - tests/Fixtures/Host/UserLoaderUsers.php
         - tests/EntitiesDiscoveryTest.php
         - tests/SchemaUpdateCommandTest.php
+        - tests/CacheClearCommandTest.php
         - tests/Fixtures/Package
         # A class whose parent package is absent, on purpose: what DiscoveryPass never loads (DiscoveryPassTest).
         - tests/Fixtures/Excluded
