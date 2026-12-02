@@ -8,7 +8,7 @@ use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigura
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 /*
- * The `demo` environment: omnibridge/demo's (omnibase 8.0, its docs/demo.md), hooked into Symfony here where it is
+ * The `demo` environment: omnibridge/demo's (omnibase 7.4, its docs/demo.md), hooked into Symfony here where it is
  * installed - nothing is registered without it. The package's rules are framework-free; what Symfony answers (its
  * events, its sign-in form, its console) stays this bridge's, as Laravel's stays omnibridge/laravel's.
  *

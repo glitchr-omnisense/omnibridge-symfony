@@ -2,7 +2,7 @@
 
 ## [3.4.0]
 
-For omnisense/omnibase 8.0, which moved the demonstration out of the core into **omnibridge/demo** (its classes still
+For omnisense/omnibase 7.4, which moved the demonstration out of the core into **omnibridge/demo** (its classes still
 `Base\Demo\*`); still for 7.3. The demonstration's Symfony side stays here - one owner for what Symfony answers, the
 rules the package's - and is registered only where the package (or a 7.x core) has it:
 

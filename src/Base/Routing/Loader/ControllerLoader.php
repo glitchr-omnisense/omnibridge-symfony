@@ -58,7 +58,7 @@ class ControllerLoader extends Loader
                 if ($file->isFile() && str_ends_with($file->getFilename(), '.php')) {
                     $files[substr($file->getPathname(), \strlen($directory))] = $file->getPathname();
                 }
-                // The demonstration's one-click sign-in: omnibridge/demo's, where it is installed (omnibase 8.0).
+                // The demonstration's one-click sign-in: omnibridge/demo's, where it is installed (omnibase 7.4).
                 if ('DemoController.php' === $file->getFilename() && !class_exists('Base\Demo\DemoSignIn')) {
                     unset($files[substr($file->getPathname(), \strlen($directory))]);
                 }

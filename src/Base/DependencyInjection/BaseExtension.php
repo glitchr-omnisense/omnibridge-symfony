@@ -131,7 +131,7 @@ class BaseExtension extends AbstractBaseExtension implements PrependExtensionInt
             ]]]]);
         }
 
-        // omnibridge/demo (omnibase 8.0), where it is installed: its templates under @Base (@Base/demo/*, which a
+        // omnibridge/demo (omnibase 7.4), where it is installed: its templates under @Base (@Base/demo/*, which a
         // site's templates/bundles/BaseBundle/demo/ still rewrites) and its catalogues (the `demo` domain).
         if (class_exists('Base\Demo\DemoMode')) {
             $demo = \dirname((string) (new \ReflectionClass('Base\Demo\DemoMode'))->getFileName(), 3);
