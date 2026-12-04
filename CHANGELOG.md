@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.5.0]
+
+- `demo:reset` hands the task the application's own commands of `base.demo.reset.commands` (omnibridge/demo 1.4):
+  run by this console once the fixtures are back - a search index rebuilt with the rows (`typesense:create`,
+  `typesense:update`). Nothing changes without the option, nor with an older omnibridge/demo, which has not got it.
+
 ## [3.4.0]
 
 For omnisense/omnibase 7.4, which moved the demonstration out of the core into **omnibridge/demo** (its classes still

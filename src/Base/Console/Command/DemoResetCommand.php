@@ -23,14 +23,15 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Lock\LockFactory;
 
 /**
  * demo:reset: omnibase's DemoReset task (its plan, step F5e, slice 3), run with this console's commands
- * (doctrine:fixtures:load, uploader:entities, cache:pool:clear) and Doctrine's second-level cache, the Report
- * printed.
+ * (doctrine:fixtures:load, uploader:entities, cache:pool:clear, and the application's own of
+ * base.demo.reset.commands) and Doctrine's second-level cache, the Report printed.
  */
 #[AsCommand(name: 'demo:reset', description: 'Reloads the demonstration: fixtures, uploaded files, caches (demo environment only)')]
 class DemoResetCommand extends Command
@@ -53,6 +54,7 @@ class DemoResetCommand extends Command
         #[Autowire('%base.demo.reset.orphans%')] protected readonly bool $orphans = true,
         #[Autowire('%base.demo.reset.groups%')] protected readonly array $groups = [],
         protected readonly ?DemoAccountRegistry $registry = null,
+        #[Autowire(service: 'parameter_bag')] protected readonly ?ParameterBagInterface $parameters = null,
     ) {
         parent::__construct();
     }
@@ -75,6 +77,10 @@ class DemoResetCommand extends Command
             null !== $this->secondLevelCache ? $this->secondLevelCache->evict(...) : null,
         );
 
-        return $task->run(new DemoResetInput((bool) $input->getOption('keep-files'), $this->purge, $this->orphans, $this->groups), new ApplicationCommands($this->getApplication(), $output), Reports::printer($input, $output))->status();
+        // The application's own commands run after the fixtures (base.demo.reset.commands, omnibridge/demo 1.4): read
+        // where the package declares the option, handed only where some are named.
+        $commands = $this->parameters?->has('base.demo.reset.commands') ? array_values(array_filter((array) $this->parameters->get('base.demo.reset.commands'), \is_string(...))) : [];
+
+        return $task->run(new DemoResetInput((bool) $input->getOption('keep-files'), $this->purge, $this->orphans, $this->groups, ...($commands ? [$commands] : [])), new ApplicationCommands($this->getApplication(), $output), Reports::printer($input, $output))->status();
     }
 }
