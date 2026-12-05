@@ -124,7 +124,7 @@ final class FormMapping
             if (\is_array($field) && !empty($field)) {
                 $fields[$fieldName]['form_type'] = $field['form_type'] ?? $validFields[$fieldName]['form_type'] ?? null;
 
-                $validFields[$fieldName] = $fields[$fieldName] ?? $validFields[$fieldName] ?? [];
+                $validFields[$fieldName] = $fields[$fieldName];
 
                 unset($fields[$fieldName]);
             }
@@ -141,9 +141,6 @@ final class FormMapping
                 continue;
             }
             if (isset($unmappedFields[$fieldName])) {
-                continue;
-            }
-            if (null === $field) {
                 continue;
             }
             if (false === ($field['display'] ?? true)) {

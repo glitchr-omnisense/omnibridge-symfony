@@ -484,6 +484,6 @@ trait FormGuessTrait
             }
         }
 
-        return $options['choice_filter'] ?? [];
+        return $options['choice_filter'];
     }
 }
