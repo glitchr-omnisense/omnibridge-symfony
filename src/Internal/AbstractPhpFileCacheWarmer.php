@@ -24,9 +24,8 @@ class_alias(
 if (false) {
     /**
      * Never declared: what static analysis and editors read for the alias above, FrameworkBundle's name, which every
-     * Symfony this bridge supports answers to.
-     *
-     * @internal
+     * Symfony this bridge supports answers to. Internal like the alias, though not tagged so: the warmers that extend
+     * it live in other root namespaces (Base\), where a tag would read as a use of another package's internals.
      */
     abstract class AbstractPhpFileCacheWarmer extends \Symfony\Bundle\FrameworkBundle\CacheWarmer\AbstractPhpFileCacheWarmer
     {
