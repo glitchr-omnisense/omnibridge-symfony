@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Symfony 8.2 without its deprecations, still for Symfony 7.4 and 8.1:
+
+- The PHP-file cache warmers (`Base\Cache\Abstract\AbstractLocalCacheWarmer`, hence omnibase's `Base\Cache\Warmer\*`,
+  and `DoctrineMetadataCacheWarmer`) extend symfony/cache's `AbstractPhpFileCacheWarmer` where Symfony has it (8.2, which
+  deprecates FrameworkBundle's: loading that class's file triggered the deprecation), FrameworkBundle's before. The
+  parent is named once, through `Omnibridge\Symfony\Internal\AbstractPhpFileCacheWarmer`, an internal alias of the
+  class Symfony has, not an API; the two classes declare the same methods, so the warmers are unchanged.
+
 ## [3.5.0]
 
 - `demo:reset` hands the task the application's own commands of `base.demo.reset.commands` (omnibridge/demo 1.4):

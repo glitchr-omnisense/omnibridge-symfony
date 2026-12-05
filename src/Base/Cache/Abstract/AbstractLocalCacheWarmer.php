@@ -5,7 +5,7 @@ namespace Base\Cache\Abstract;
 use Base\Cache\Abstract\AbstractLocalCacheInterface;
 use Base\Cache\Abstract\AbstractLocalCacheWarmerInterface;
 use Base\BaseBundle;
-use Symfony\Bundle\FrameworkBundle\CacheWarmer\AbstractPhpFileCacheWarmer;
+use Omnibridge\Symfony\Internal\AbstractPhpFileCacheWarmer;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
 abstract class AbstractLocalCacheWarmer extends AbstractPhpFileCacheWarmer implements AbstractLocalCacheWarmerInterface
