@@ -5,12 +5,16 @@ namespace Omnibridge\Symfony\Tests\Routing;
 use Base\Routing\Matcher\AdvancedUrlMatcher;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Symfony\Bundle\FrameworkBundle\Routing\RedirectableCompiledUrlMatcher as FrameworkRedirectableCompiledUrlMatcher;
+use Symfony\Bundle\FrameworkBundle\Controller\RedirectController;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
+use Symfony\Component\HttpKernel\EventListener\RouterListener;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Matcher\Dumper\CompiledUrlMatcherDumper;
-use Symfony\Component\Routing\Matcher\RedirectableCompiledUrlMatcher;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -21,12 +25,16 @@ use Symfony\Component\Routing\RouteCollection;
  * a 405 with `Allow`. It used to catch every exception of the matcher and retry the address with a trailing slash,
  * whose ResourceNotFoundException then made the answer a 404 (omnibridge/parity's former `method-not-allowed`).
  * match() on an address alone keeps answering "no route" for it: its callers (breadcrumbs, the localizer) ask whether
- * an address is a page, not what a request gets. A scheme a route refuses is redirected by the controller Symfony's own
- * matcher names (symfony/routing's on Symfony 8.2, FrameworkBundle's before).
+ * an address is a page, not what a request gets. A scheme a route refuses is redirected as with Symfony's own matcher:
+ * at once by the router listener on Symfony 8.2 (symfony/routing's controller), by FrameworkBundle's controller before.
+ * A route that redirects by its own defaults is matched alike on every Symfony.
  */
 #[Group('without-omniauth')]
 final class AdvancedUrlMatcherTest extends TestCase
 {
+    /** What Symfony 8.2's `redirect_to` writes into a route, with the address: symfony/routing's controller. */
+    private const ROUTING_URL_REDIRECT = 'Symfony\Component\Routing\Controller\RedirectController::urlRedirectAction';
+
     /** @return array<mixed> */
     private function compiledRoutes(): array
     {
@@ -37,6 +45,12 @@ final class AdvancedUrlMatcherTest extends TestCase
         $routes->add('note_edit', new Route('/notes/{slug}/edit', methods: ['PUT', 'PATCH']));
         $routes->add('folder', new Route('/folder/'));
         $routes->add('secure', new Route('/secure', schemes: ['https']));
+        $routes->add('target', new Route('/target'));
+        // `redirect_to: /target` and `redirect_to: https://example.com/elsewhere` on Symfony 8.2 (the same defaults
+        // written by hand, so that every Symfony runs these cases).
+        $routes->add('moved', new Route('/moved', ['_controller' => self::ROUTING_URL_REDIRECT, 'path' => '/target']));
+        $routes->add('away', new Route('/away', ['_controller' => self::ROUTING_URL_REDIRECT, 'path' => 'https://example.com/elsewhere']));
+        $routes->add('legacy', new Route('/legacy', ['_controller' => RedirectController::class.'::urlRedirectAction', 'path' => '/target']));
 
         return (new CompiledUrlMatcherDumper($routes))->getCompiledRoutes();
     }
@@ -91,18 +105,44 @@ final class AdvancedUrlMatcherTest extends TestCase
         self::assertSame('folder', $this->matcher()->match('/folder')['_route']);
     }
 
-    public function testASchemeTheRouteRefusesIsRedirectedByTheControllerSymfonysOwnMatcherNames(): void
+    public function testASchemeTheRouteRefusesIsRedirectedAsWithSymfonysOwnMatcher(): void
     {
-        // Symfony 8.2's matcher names symfony/routing's redirect controller (FrameworkBundle's is deprecated, and the
-        // router listener redirects a scheme at once for that one only); FrameworkBundle's matcher named its own before.
-        /** @var array<string, mixed> $expected */
-        $expected = class_exists(RedirectableCompiledUrlMatcher::class)
-            ? (new RedirectableCompiledUrlMatcher($this->compiledRoutes(), new RequestContext()))->match('/secure')
-            : (new FrameworkRedirectableCompiledUrlMatcher($this->compiledRoutes(), new RequestContext()))->match('/secure');
+        $request = Request::create('http://localhost/secure');
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+        $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+        $matcher = $this->matcher();
+        (new RouterListener($matcher, $requestStack, $matcher->getContext()))->onKernelRequest($event);
 
-        $match = $this->matcher()->matchRequest(Request::create('http://localhost/secure'));
-        self::assertSame($expected['_controller'], $match['_controller']);
-        self::assertSame(['secure', 'https', '/secure'], [$match['_route'], $match['scheme'], $match['path']]);
+        if (class_exists('Symfony\Component\Routing\Controller\RedirectController')) {
+            // Symfony 8.2: the router listener answers at once, as for its own matcher - only for symfony/routing's
+            // controller (FrameworkBundle's and its service are deprecated).
+            $response = $event->getResponse();
+            self::assertInstanceOf(RedirectResponse::class, $response);
+            self::assertSame([301, 'https://localhost/secure'], [$response->getStatusCode(), $response->getTargetUrl()]);
+        } else {
+            // Before: FrameworkBundle's controller answers, as with FrameworkBundle's matcher.
+            self::assertFalse($event->hasResponse());
+            self::assertSame(RedirectController::class.'::urlRedirectAction', $request->attributes->get('_controller'));
+            self::assertSame(['https', '/secure'], [$request->attributes->get('scheme'), $request->attributes->get('path')]);
+        }
+    }
+
+    public function testARouteNamingSymfonyRoutingsRedirectControllerRedirects(): void
+    {
+        // Symfony 8.2's `redirect_to`: handed on to that controller, which redirects, not matched at the address it
+        // names (an address of another site matches no route here).
+        $moved = $this->matcher()->matchRequest(Request::create('/moved'));
+        self::assertSame(['moved', self::ROUTING_URL_REDIRECT, '/target'], [$moved['_route'], $moved['_controller'], $moved['path']]);
+
+        $away = $this->matcher()->matchRequest(Request::create('/away'));
+        self::assertSame(['away', self::ROUTING_URL_REDIRECT, 'https://example.com/elsewhere'], [$away['_route'], $away['_controller'], $away['path']]);
+    }
+
+    public function testARouteNamingFrameworkBundlesRedirectControllerIsFollowedAsBefore(): void
+    {
+        // The name the matcher's own trailing-slash redirections carry, followed within the matcher on every Symfony.
+        self::assertSame('target', $this->matcher()->matchRequest(Request::create('/legacy'))['_route']);
     }
 
     public function testMatchingAnAddressAloneKeepsAnsweringNoRoute(): void

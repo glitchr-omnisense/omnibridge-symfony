@@ -29,16 +29,17 @@ class AdvancedUrlMatcher extends CompiledUrlMatcher implements RedirectableUrlMa
         return self::$router ??= class_exists(AdvancedRouter::class, false) ? AdvancedRouter::current() : null;
     }
 
-    private static ?string $redirectController = null;
+    private static ?string $schemeRedirectController = null;
 
     /**
-     * The controller of the redirections this matcher answers: symfony/routing's where it is (Symfony 8.2 deprecates
-     * FrameworkBundle's, whose service id is now a deprecated alias of it, and its router listener redirects a scheme
-     * at once only for this one), FrameworkBundle's before.
+     * The controller of the scheme redirections this matcher makes: symfony/routing's where it is (Symfony 8.2
+     * deprecates FrameworkBundle's, whose service id is now a deprecated alias of it, and its router listener answers a
+     * scheme redirection at once only for this one), FrameworkBundle's before. Not for the trailing-slash ones, which
+     * keep FrameworkBundle's name: match() follows them by it.
      */
-    private static function redirectController(): string
+    private static function schemeRedirectController(): string
     {
-        return self::$redirectController ??= class_exists('Symfony\Component\Routing\Controller\RedirectController')
+        return self::$schemeRedirectController ??= class_exists('Symfony\Component\Routing\Controller\RedirectController')
             ? 'Symfony\Component\Routing\Controller\RedirectController'
             : RedirectController::class;
     }
@@ -142,7 +143,9 @@ class AdvancedUrlMatcher extends CompiledUrlMatcher implements RedirectableUrlMa
     public function redirect(string $path, string $route, ?string $scheme = null): array
     {
         return [
-            '_controller' => self::redirectController() . '::urlRedirectAction',
+            // A scheme redirection names the controller Symfony's own matcher names (schemeRedirectController()); a
+            // trailing-slash one keeps FrameworkBundle's name, by which match() follows it.
+            '_controller' => (null !== $scheme ? self::schemeRedirectController() : RedirectController::class) . '::urlRedirectAction',
             '_route' => $route,
 
             'path' => $path,
@@ -291,7 +294,10 @@ class AdvancedUrlMatcher extends CompiledUrlMatcher implements RedirectableUrlMa
 
                 throw $e;
             }
-        } elseif (($match["_controller"] ?? null) == self::redirectController() . "::urlRedirectAction") {
+        } elseif (($match["_controller"] ?? null) == RedirectController::class . "::urlRedirectAction") {
+            // By FrameworkBundle's name on every Symfony: redirect()'s trailing-slash redirections are followed here, as
+            // are routes naming that controller. symfony/routing's is left to redirect: a scheme redirection of Symfony
+            // 8.2 (matching it again gave it back unchanged) and a route's own `redirect_to`.
             $match = parent::match($match["path"]);
         }
 
