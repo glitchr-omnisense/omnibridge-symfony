@@ -9,6 +9,10 @@ Symfony 8.2 without its deprecations, still for Symfony 7.4 and 8.1:
   deprecates FrameworkBundle's: loading that class's file triggered the deprecation), FrameworkBundle's before. The
   parent is named once, through `Omnibridge\Symfony\Internal\AbstractPhpFileCacheWarmer`, an internal alias of the
   class Symfony has, not an API; the two classes declare the same methods, so the warmers are unchanged.
+- `AdvancedUrlMatcher` redirects through symfony/routing's `RedirectController` where Symfony has it (8.2, which
+  deprecates FrameworkBundle's and makes its service id a deprecated alias), FrameworkBundle's before: on 8.2 a
+  request whose scheme a route refuses is redirected at once by the router listener, as with Symfony's own matcher,
+  and no longer through the deprecated service (same answer, a 301 to the other scheme).
 
 ## [3.5.0]
 

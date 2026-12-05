@@ -29,6 +29,20 @@ class AdvancedUrlMatcher extends CompiledUrlMatcher implements RedirectableUrlMa
         return self::$router ??= class_exists(AdvancedRouter::class, false) ? AdvancedRouter::current() : null;
     }
 
+    private static ?string $redirectController = null;
+
+    /**
+     * The controller of the redirections this matcher answers: symfony/routing's where it is (Symfony 8.2 deprecates
+     * FrameworkBundle's, whose service id is now a deprecated alias of it, and its router listener redirects a scheme
+     * at once only for this one), FrameworkBundle's before.
+     */
+    private static function redirectController(): string
+    {
+        return self::$redirectController ??= class_exists('Symfony\Component\Routing\Controller\RedirectController')
+            ? 'Symfony\Component\Routing\Controller\RedirectController'
+            : RedirectController::class;
+    }
+
     public function __construct(array $compiledRoutes, RequestContext $context)
     {
         $this->context = $context;
@@ -128,7 +142,7 @@ class AdvancedUrlMatcher extends CompiledUrlMatcher implements RedirectableUrlMa
     public function redirect(string $path, string $route, ?string $scheme = null): array
     {
         return [
-            '_controller' => RedirectController::class . '::urlRedirectAction',
+            '_controller' => self::redirectController() . '::urlRedirectAction',
             '_route' => $route,
 
             'path' => $path,
@@ -277,7 +291,7 @@ class AdvancedUrlMatcher extends CompiledUrlMatcher implements RedirectableUrlMa
 
                 throw $e;
             }
-        } elseif (($match["_controller"] ?? null) == RedirectController::class . "::urlRedirectAction") {
+        } elseif (($match["_controller"] ?? null) == self::redirectController() . "::urlRedirectAction") {
             $match = parent::match($match["path"]);
         }
 

@@ -5,10 +5,12 @@ namespace Omnibridge\Symfony\Tests\Routing;
 use Base\Routing\Matcher\AdvancedUrlMatcher;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Routing\RedirectableCompiledUrlMatcher as FrameworkRedirectableCompiledUrlMatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Matcher\Dumper\CompiledUrlMatcherDumper;
+use Symfony\Component\Routing\Matcher\RedirectableCompiledUrlMatcher;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
@@ -19,12 +21,14 @@ use Symfony\Component\Routing\RouteCollection;
  * a 405 with `Allow`. It used to catch every exception of the matcher and retry the address with a trailing slash,
  * whose ResourceNotFoundException then made the answer a 404 (omnibridge/parity's former `method-not-allowed`).
  * match() on an address alone keeps answering "no route" for it: its callers (breadcrumbs, the localizer) ask whether
- * an address is a page, not what a request gets.
+ * an address is a page, not what a request gets. A scheme a route refuses is redirected by the controller Symfony's own
+ * matcher names (symfony/routing's on Symfony 8.2, FrameworkBundle's before).
  */
 #[Group('without-omniauth')]
 final class AdvancedUrlMatcherTest extends TestCase
 {
-    private function matcher(string $method = 'GET'): AdvancedUrlMatcher
+    /** @return array<mixed> */
+    private function compiledRoutes(): array
     {
         $routes = new RouteCollection();
         $routes->add('home', new Route('/'));
@@ -32,11 +36,17 @@ final class AdvancedUrlMatcherTest extends TestCase
         $routes->add('note', new Route('/notes/{slug}', methods: ['GET', 'HEAD']));
         $routes->add('note_edit', new Route('/notes/{slug}/edit', methods: ['PUT', 'PATCH']));
         $routes->add('folder', new Route('/folder/'));
+        $routes->add('secure', new Route('/secure', schemes: ['https']));
 
+        return (new CompiledUrlMatcherDumper($routes))->getCompiledRoutes();
+    }
+
+    private function matcher(string $method = 'GET'): AdvancedUrlMatcher
+    {
         $previous = AdvancedUrlMatcher::$router;
         AdvancedUrlMatcher::$router = null;
         try {
-            return new AdvancedUrlMatcher((new CompiledUrlMatcherDumper($routes))->getCompiledRoutes(), new RequestContext('', $method));
+            return new AdvancedUrlMatcher($this->compiledRoutes(), new RequestContext('', $method));
         } finally {
             AdvancedUrlMatcher::$router = $previous;
         }
@@ -79,6 +89,20 @@ final class AdvancedUrlMatcherTest extends TestCase
     {
         self::assertSame('folder', $this->matcher()->matchRequest(Request::create('/folder', 'GET'))['_route']);
         self::assertSame('folder', $this->matcher()->match('/folder')['_route']);
+    }
+
+    public function testASchemeTheRouteRefusesIsRedirectedByTheControllerSymfonysOwnMatcherNames(): void
+    {
+        // Symfony 8.2's matcher names symfony/routing's redirect controller (FrameworkBundle's is deprecated, and the
+        // router listener redirects a scheme at once for that one only); FrameworkBundle's matcher named its own before.
+        /** @var array<string, mixed> $expected */
+        $expected = class_exists(RedirectableCompiledUrlMatcher::class)
+            ? (new RedirectableCompiledUrlMatcher($this->compiledRoutes(), new RequestContext()))->match('/secure')
+            : (new FrameworkRedirectableCompiledUrlMatcher($this->compiledRoutes(), new RequestContext()))->match('/secure');
+
+        $match = $this->matcher()->matchRequest(Request::create('http://localhost/secure'));
+        self::assertSame($expected['_controller'], $match['_controller']);
+        self::assertSame(['secure', 'https', '/secure'], [$match['_route'], $match['scheme'], $match['path']]);
     }
 
     public function testMatchingAnAddressAloneKeepsAnsweringNoRoute(): void
