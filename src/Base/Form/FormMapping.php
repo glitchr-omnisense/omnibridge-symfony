@@ -229,7 +229,8 @@ final class FormMapping
             $owner = $holder?->getParent()?->getData();
             $property = null === $holder ? null : (string) ($holder->getPropertyPath() ?? $holder->getName());
         }
-        if (!\is_object($owner) || null === $property || !$this->manipulator->hasAssociation($owner, $property)) {
+        // A null holder left no owner and no property: \is_object() answers for both.
+        if (!\is_object($owner) || !$this->manipulator->hasAssociation($owner, $property)) {
             return null;
         }
 

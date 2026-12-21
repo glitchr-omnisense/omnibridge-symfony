@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `FormMapping`: the null check on the collection's property is gone. A null holder leaves no owner either, and the
+  `is_object()` check before it already returns; PHPStan 2.4.1 reported the check as always false. No behaviour change.
+  omnisense/omnibase can then drop its phpstan-bridges-baseline entry for it.
+
 ## [3.5.1]
 
 Symfony 8.2 without its deprecations, still for Symfony 7.4 and 8.1:
