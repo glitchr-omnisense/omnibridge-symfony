@@ -1051,42 +1051,6 @@ parameters:
 			path: tests/AdapterSizeTest.php
 
 		-
-			message: '#^Cannot access offset ''acme'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: tests/AuthConfigurationTest.php
-
-		-
-			message: '#^Cannot access offset ''fields'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/AuthConfigurationTest.php
-
-		-
-			message: '#^Cannot access offset ''google'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/AuthConfigurationTest.php
-
-		-
-			message: '#^Cannot access offset ''providers'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/AuthConfigurationTest.php
-
-		-
-			message: '#^Cannot access offset ''tenant'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: tests/AuthConfigurationTest.php
-
-		-
-			message: '#^Parameter \#2 \$array of static method PHPUnit\\Framework\\Assert\:\:assertArrayNotHasKey\(\) expects array\<mixed\>\|ArrayAccess\<\(int\|string\), covariant mixed\>, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: tests/AuthConfigurationTest.php
-
-		-
 			message: '#^Access to an undefined property object\:\:\$exchanges\.$#'
 			identifier: property.notFound
 			count: 2

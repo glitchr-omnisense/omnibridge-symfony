@@ -21,12 +21,16 @@ final class AuthConfigurationTest extends TestCase
                 'acme' => ['type' => 'acme', 'client_id' => 'id', 'fields' => ['email' => 'mail'], 'tenant' => 'x'],
             ]],
         ]]);
-        $providers = $config['oauth']['providers'];
+        // Each level asserted an array, so the assertions read typed values (PHPStan at max).
+        self::assertIsArray($oauth = $config['oauth']);
+        self::assertIsArray($providers = $oauth['providers']);
+        self::assertIsArray($google = $providers['google']);
+        self::assertIsArray($acme = $providers['acme']);
 
         foreach (['class', 'options', 'fields'] as $key) {
-            self::assertArrayNotHasKey($key, $providers['google'], "$key: read by no factory, not declared");
+            self::assertArrayNotHasKey($key, $google, "$key: read by no factory, not declared");
         }
-        self::assertSame(['email' => 'mail'], $providers['acme']['fields'], 'a key of its own factory, handed on');
-        self::assertSame('x', $providers['acme']['tenant']);
+        self::assertSame(['email' => 'mail'], $acme['fields'], 'a key of its own factory, handed on');
+        self::assertSame('x', $acme['tenant']);
     }
 }
