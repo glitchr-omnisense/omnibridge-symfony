@@ -597,7 +597,7 @@ class AdvancedRouter implements AdvancedRouterInterface, ResetInterface
             return $this->resolveFallbackParameters($locale, $environment);
         }
 
-        $key = $this->localizer->getLocale($locale) . "|" . $this->localizer->getLocaleLang($locale) . "|" . $environment . "|" . ($_SERVER['HTTP_PORT'] ?? "") . "|" . ($_SERVER['HTTPS_PORT'] ?? "");
+        $key = $this->localizer->getLocale($locale) . "|" . $this->localizer->getLocaleLang($locale) . "|" . $environment . "|" . ($_ENV['HTTP_PORT'] ?? "") . "|" . ($_ENV['HTTPS_PORT'] ?? "");
         $this->fallbackParameters ??= new \WeakMap();
         $known = $this->fallbackParameters[$request] ?? [];
         if (!array_key_exists($key, $known)) {
@@ -628,9 +628,9 @@ class AdvancedRouter implements AdvancedRouterInterface, ResetInterface
             $scheme = $this->getScheme($locale, $environment);
             $ports = is_array($result['port']) ? $result['port'] : [$result['port']];
 
-            // Get valid ports from $_SERVER if available, fallback to defaults
-            $validHttpPort = isset($_SERVER['HTTP_PORT']) ? \json_decode($_SERVER['HTTP_PORT'], true) : [80];
-            $validHttpsPort = isset($_SERVER['HTTPS_PORT']) ? \json_decode($_SERVER['HTTPS_PORT'], true) : [443];
+            // The ports the site declares (HTTP_PORT, HTTPS_PORT of its .env files), else the defaults
+            $validHttpPort = isset($_ENV['HTTP_PORT']) ? \json_decode($_ENV['HTTP_PORT'], true) : [80];
+            $validHttpsPort = isset($_ENV['HTTPS_PORT']) ? \json_decode($_ENV['HTTPS_PORT'], true) : [443];
 
             // Filter out default ports for the current scheme
             $filteredPorts = array_filter($ports, function ($port) use ($scheme, $validHttpPort, $validHttpsPort) {
@@ -673,7 +673,11 @@ class AdvancedRouter implements AdvancedRouterInterface, ResetInterface
         }
 
         $fallback = first($fallbacks);
-        return strtobool($fallback["reduction"] ?? $_SERVER["HTTP_REDUCTION"] ?? false);
+        // HTTP_REDUCTION, as the other host settings, is read from $_ENV, as AdvancedUrlMatcher and
+        // AdvancedUrlGenerator read them: in $_SERVER an HTTP_* name is a request header (a client sending
+        // "Reduction:" or "Port:" set it), and since symfony/dotenv 8.1.14 the .env files no longer put
+        // HTTP_* names there at all, so the reduction to the fallback host was never made.
+        return strtobool($fallback["reduction"] ?? $_ENV["HTTP_REDUCTION"] ?? false);
     }
 
     public function getHostFallback(?string $locale = null, ?string $environment = null): string
@@ -729,8 +733,8 @@ class AdvancedRouter implements AdvancedRouterInterface, ResetInterface
         // (HTTP_PORT='[8081]') was reduced to port 80.
         $scheme = $parsedUrl["scheme"] ?? $this->getScheme($locale, $environment);
 
-        $httpsPorts = isset($_SERVER['HTTPS_PORT']) ? (array) json_decode($_SERVER['HTTPS_PORT'], true) : [443];
-        $httpPorts  = isset($_SERVER['HTTP_PORT'])  ? (array) json_decode($_SERVER['HTTP_PORT'],  true) : [80];
+        $httpsPorts = isset($_ENV['HTTPS_PORT']) ? (array) json_decode($_ENV['HTTPS_PORT'], true) : [443];
+        $httpPorts  = isset($_ENV['HTTP_PORT'])  ? (array) json_decode($_ENV['HTTP_PORT'],  true) : [80];
 
         // A port the site declares for that scheme is its own; the fallbacks
         // (filtered by the same scheme) and the first declared port replace any other.

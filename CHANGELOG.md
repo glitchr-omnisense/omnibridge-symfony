@@ -16,6 +16,15 @@ Symfony 8.2 without its deprecations, still for Symfony 7.4 and 8.1:
   as before on every Symfony: its trailing-slash redirections are still followed within the matcher, as is a route
   naming FrameworkBundle's controller, and a route naming symfony/routing's (8.2's `redirect_to`) redirects.
 
+symfony/dotenv 8.1.14:
+
+- `AdvancedRouter` reads a site's host settings (`HTTP_REDUCTION`, `HTTP_PORT`, `HTTPS_PORT` of its .env files) from
+  `$_ENV`, as `AdvancedUrlMatcher` and `AdvancedUrlGenerator` already did. It read them from `$_SERVER`, where an
+  `HTTP_*` name is a request header, and symfony/dotenv 8.1.14 no longer copies `HTTP_*` names there. On that Dotenv
+  no site reduced its address to its fallback host any more (`reducesOnFallback()` was false), and an http site's
+  declared ports fell back to `[80]`. On any Dotenv, a client's `Reduction:` or `Port:` header no longer passes for
+  the site's own setting.
+
 ## [3.5.0]
 
 - `demo:reset` hands the task the application's own commands of `base.demo.reset.commands` (omnibridge/demo 1.4):
