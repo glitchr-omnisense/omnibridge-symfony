@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [3.5.1]
 
 Symfony 8.2 without its deprecations, still for Symfony 7.4 and 8.1:
 
