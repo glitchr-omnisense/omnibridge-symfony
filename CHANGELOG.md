@@ -5,6 +5,11 @@
 - `FormMapping`: the null check on the collection's property is gone. A null holder leaves no owner either, and the
   `is_object()` check before it already returns; PHPStan 2.4.1 reported the check as always false. No behaviour change.
   omnisense/omnibase can then drop its phpstan-bridges-baseline entry for it.
+- Correction to 3.5.1's notes: a client's `Reduction:` or `Port:` header no longer passes for the site's setting from
+  symfony/dotenv 8.1.14 on, not on any Dotenv. On an older Dotenv under PHP-FPM with `variables_order` EGPCS (PHP's
+  default), the request headers are in `$_ENV` before Dotenv runs and it keeps them. Take symfony/dotenv >= 8.1.14 with
+  3.5.1. A build that exports `HTTP_REDUCTION` under GPCS (setup-php's production ini) needs it too: there Dotenv
+  8.1.6 puts the .env value in `$_ENV`, and 3.5.1 reads that one.
 
 ## [3.5.1]
 
