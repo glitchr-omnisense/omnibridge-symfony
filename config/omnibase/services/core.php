@@ -57,6 +57,8 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         // The field's validation while a form is filled: never registered (constructor arguments, no service), so
         // /ux/validation answered 500 (plan "omnibase agnostic", step F5e slice 5b).
         'Base\Controller\UX\AutovalidateController' => ['Base\Field\Validation\Autovalidate'],
+        // A file field's drop zone (several files, or FileType's `dropzone` option): never registered either.
+        'Base\Controller\UX\DropzoneController' => ['Base\Field\Upload\Dropzone'],
         'Base\Controller\ShortLinkController' => ['Base\Request\ShortLinkRedirect'],
         // The like/follow/publish API. Was silently unregistered (constructor
         // arguments, no service): every /api/thread/{slug}/like answered 500

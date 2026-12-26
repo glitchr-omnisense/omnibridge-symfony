@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Base\Controller\UX\DropzoneController` is registered: a file field's drop zone (several files, or `FileType`'s
+  `dropzone` option) answered 500 at every file.
+
 - `LayoutSettingListType` (the back office's settings and API keys pages): a refused save leaves the settings as they
   are stored. The form writes on the entities the setting bag reads, and drawing the refused page had the bag compile
   and cache them: the public pages showed a refused phone number or bank account until the next save, and a flush later
