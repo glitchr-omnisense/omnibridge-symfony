@@ -306,7 +306,7 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
     {
         parent::finishView($view, $form, $options);
 
-        if (!$form->isSubmitted() || null === $this->unitOfWork) {
+        if (!$form->isSubmitted() || null === $this->unitOfWork || !$this->settingBag instanceof SettingBag) {
             return;
         }
 
