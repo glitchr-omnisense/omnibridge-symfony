@@ -590,6 +590,13 @@ class SelectType extends AbstractType implements DataMapperInterface
                     }
                 }
 
+            } elseif ($options["choice_loader"] !== null && !$options["tags"]) {
+
+                // A loader's list (the currencies, the routes) stays the one the page printed. Made of what was
+                // sent alone, it had that value under its index - "0" in place of "Euro" on a refused form - and
+                // nothing else to choose.
+                return;
+
             } else {
                 $choices = $dataChoices;
             }

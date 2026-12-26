@@ -21,6 +21,11 @@
     tick the box again if nobody meant it.
   - It holds for every switch of every section, and for an application's own copy of the settings controller.
 
+- `SelectType`: a refused form shows a loader's list (`CurrencyType`, `RouteType`, any `choice_loader`) as the page
+  printed it, the value sent selected under its label. The list was made again of that value alone, under its index:
+  "0" in place of "Euro", and no other currency to choose. A value the loader has not, sent by hand, is an invalid
+  choice, where it was stored; a field of `tags` takes any, as before.
+
 - `FormMapping`: the null check on the collection's property is gone. A null holder leaves no owner either, and the
   `is_object()` check before it already returns; PHPStan 2.4.1 reported the check as always false. No behaviour change.
   omnisense/omnibase can then drop its phpstan-bridges-baseline entry for it.
