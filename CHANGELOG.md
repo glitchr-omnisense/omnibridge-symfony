@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `LayoutSettingListType` (the back office's settings and API keys pages): a refused save leaves the settings as they
+  are stored. The form writes on the entities the setting bag reads, and drawing the refused page had the bag compile
+  and cache them: the public pages showed a refused phone number or bank account until the next save, and a flush later
+  in the request could write them. What was typed is still shown again. Every page built on the form has it, an
+  application's own copy of the controller included.
+
 - `FormMapping`: the null check on the collection's property is gone. A null holder leaves no owner either, and the
   `is_object()` check before it already returns; PHPStan 2.4.1 reported the check as always false. No behaviour change.
   omnisense/omnibase can then drop its phpstan-bridges-baseline entry for it.

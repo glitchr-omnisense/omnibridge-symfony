@@ -207,6 +207,7 @@ return function (ContainerConfigurator $configurator) {
             new Reference('setting_bag'),
             new Reference('localizer'),
             new Reference('base.database.metadata_manipulator'),
+            new Reference('Omnibridge\Persistence\UnitOfWork', ContainerInterface::NULL_ON_INVALID_REFERENCE),
         ]);
     $services->set('Base\Form\Type\LayoutWidgetListType')
         ->tag('form.type')

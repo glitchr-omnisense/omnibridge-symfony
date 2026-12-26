@@ -17,6 +17,7 @@ use Base\Service\Localizer;
 use Base\Service\LocalizerInterface;
 use Base\Service\SettingBag;
 use Base\Service\SettingBagInterface;
+use Omnibridge\Persistence\UnitOfWork;
 use Symfony\Component\Form\DataMapperInterface;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -24,6 +25,8 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormView;
 use Symfony\Component\Form\Util\StringUtil;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -40,7 +43,8 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
 
     protected ClassMetadataManipulator $classMetadataManipulator;
 
-    public function __construct(SettingBag $settingBag, Localizer $localizer, ClassMetadataManipulator $classMetadataManipulator)
+    /** @param UnitOfWork|null $unitOfWork the persistence chosen, which reads again the settings a refused form wrote on */
+    public function __construct(SettingBag $settingBag, Localizer $localizer, ClassMetadataManipulator $classMetadataManipulator, private readonly ?UnitOfWork $unitOfWork = null)
     {
         $this->settingBag = $settingBag;
         $this->localizer = $localizer;
@@ -287,6 +291,37 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
                 $stored['translation']->setValue($stored['raw']);
             }
         });
+    }
+
+    /**
+     * A submitted form shown again was not saved: what was typed stays on the page, and leaves the settings.
+     *
+     * The form writes on the very entities the setting bag reads. Drawing the page of a refused form reads
+     * settings too (the site's name, its icon), so the bag compiled its snapshot from them and kept it: the
+     * public pages showed the refused phone number or IBAN until the next save, and any flush later in the
+     * request would have written them. The fields' views are complete here, their values copied: the entities
+     * go back to what is stored.
+     */
+    public function finishView(FormView $view, FormInterface $form, array $options): void
+    {
+        parent::finishView($view, $form, $options);
+
+        if (!$form->isSubmitted() || null === $this->unitOfWork) {
+            return;
+        }
+
+        foreach (array_keys($options['fields']) as $path) {
+            $setting = $this->settingBag->getRawScalar($path);
+            foreach ($setting?->getTranslations()->toArray() ?? [] as $translation) {
+                if ($this->unitOfWork->isNew($translation)) {
+                    $setting->removeTranslation($translation);
+                } else {
+                    $this->unitOfWork->refresh($translation);
+                }
+            }
+        }
+
+        $this->settingBag->clearAll();
     }
 
     /**

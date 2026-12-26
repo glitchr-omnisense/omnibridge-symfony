@@ -11,12 +11,14 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
+use Symfony\Component\Validator\Constraints\Regex;
 
 /**
  * The settings form (omnibase/admin's /admin/settings): a setting declared with ImageType or FileType gets the upload
  * options, one with DateTimePickerType the date conversion, and a plain Save submits the stored data (1.x proved the
  * same under the former names, Base\Field\Type\X, which omnisense/omnibase 6.0 no longer declares). And a date setting the bag already holds as a date
- * (a form built before in the same request) stays that date.
+ * (a form built before in the same request) stays that date. A refused form shown again keeps what was typed on the
+ * page and leaves the settings as they are stored.
  *
  * Needs the core and a host kernel: run in the omnibase harness, where omnibridge/symfony is the
  * checkout (compose.checkouts.yml); skipped by this package's own suite, which installs no core.
@@ -26,6 +28,8 @@ class LayoutSettingListTypeTest extends KernelTestCase
     private const IMAGE = 'app.settings.layout_setting_list_test.image';
     private const DATE = 'app.settings.layout_setting_list_test.date';
     private const STORED_DATE = '2026-11-14 10:30:00';
+    private const PHONE = 'app.settings.layout_setting_list_test.phone';
+    private const ACCOUNT = 'app.settings.layout_setting_list_test.account';
 
     protected function setUp(): void
     {
@@ -112,6 +116,47 @@ class LayoutSettingListTypeTest extends KernelTestCase
             $this->assertInstanceOf(\DateTimeInterface::class, $second, $type.': a DateTime is kept, not set to null');
             $this->assertSame(self::STORED_DATE, $second->format('Y-m-d H:i:s'), $type);
         }
+    }
+
+    public function testARefusedFormShownAgainLeavesTheSettings(): void
+    {
+        self::ensureKernelShutdown();
+        self::bootKernel();
+        $bag = static::getContainer()->get('Base\\Service\\SettingBag');
+        $bag->set(self::PHONE, '03 88 00 00 00');
+        $bag->set(self::ACCOUNT, null);
+
+        $form = static::getContainer()->get('form.factory')->create(LayoutSettingListType::class, null, [
+            'csrf_protection' => false,
+            'fields' => [
+                self::PHONE => ['form_type' => TextType::class],
+                self::ACCOUNT => ['form_type' => TextType::class, 'constraints' => [new Regex('/^FR[0-9]{25}$/')]],
+            ],
+        ]);
+        $typed = $this->displayed($form->createView());
+        $typed['unv'][$this->locale()]['_collection'][str_replace('.', '-', self::PHONE)]['value'] = '03 99 99 99 99';
+        $typed['unv'][$this->locale()]['_collection'][str_replace('.', '-', self::ACCOUNT)]['value'] = 'FR00 1111';
+        $form->submit($typed);
+        $this->assertFalse($form->isValid(), 'the account number is refused');
+
+        $view = $form->createView();
+        foreach ([self::PHONE => '03 99 99 99 99', self::ACCOUNT => 'FR00 1111'] as $path => $value) {
+            $field = $view['unv'][$this->locale()]['_collection'][str_replace('.', '-', $path)]['value'];
+            $this->assertSame($value, $field->vars['value'], 'what was typed is shown again');
+        }
+
+        // What the page around the form reads, and keeps for every other page: the setting stored, and the one that is not.
+        $this->assertSame('03 88 00 00 00', $bag->getScalar(self::PHONE));
+        $this->assertNull($bag->getScalar(self::ACCOUNT));
+
+        // A flush later in the request (a visit counted, a connection dated) writes nothing of it.
+        static::getContainer()->get('Omnibridge\\Persistence\\UnitOfWork')->flush();
+        self::ensureKernelShutdown();
+        self::bootKernel();
+        $bag = static::getContainer()->get('Base\\Service\\SettingBag');
+        $bag->clearAll();
+        $this->assertSame('03 88 00 00 00', $bag->getScalar(self::PHONE));
+        $this->assertNull($bag->getScalar(self::ACCOUNT));
     }
 
     /** The two settings stored, read by a fresh kernel (a form converts the SettingIntl it is given). */
