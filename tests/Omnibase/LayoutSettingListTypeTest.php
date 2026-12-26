@@ -2,11 +2,13 @@
 
 namespace Omnibridge\Symfony\Tests\Omnibase;
 
+use Base\Field\Type\BooleanType;
 use Base\Field\Type\DateTimePickerType;
 use Base\Field\Type\FileType;
 use Base\Field\Type\ImageType;
 use Base\Form\FormTypes;
 use Base\Form\Type\LayoutSettingListType;
+use Base\Service\SecurityPolicy;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormInterface;
@@ -18,7 +20,8 @@ use Symfony\Component\Validator\Constraints\Regex;
  * options, one with DateTimePickerType the date conversion, and a plain Save submits the stored data (1.x proved the
  * same under the former names, Base\Field\Type\X, which omnisense/omnibase 6.0 no longer declares). And a date setting the bag already holds as a date
  * (a form built before in the same request) stays that date. A refused form shown again keeps what was typed on the
- * page and leaves the settings as they are stored.
+ * page and leaves the settings as they are stored. A switch nothing is stored for is shown as what holds, and is
+ * stored only once somebody changes it.
  *
  * Needs the core and a host kernel: run in the omnibase harness, where omnibridge/symfony is the
  * checkout (compose.checkouts.yml); skipped by this package's own suite, which installs no core.
@@ -30,6 +33,7 @@ class LayoutSettingListTypeTest extends KernelTestCase
     private const STORED_DATE = '2026-11-14 10:30:00';
     private const PHONE = 'app.settings.layout_setting_list_test.phone';
     private const ACCOUNT = 'app.settings.layout_setting_list_test.account';
+    private const SWITCH = 'app.settings.layout_setting_list_test.switch';
 
     protected function setUp(): void
     {
@@ -157,6 +161,107 @@ class LayoutSettingListTypeTest extends KernelTestCase
         $bag->clearAll();
         $this->assertSame('03 88 00 00 00', $bag->getScalar(self::PHONE));
         $this->assertNull($bag->getScalar(self::ACCOUNT));
+    }
+
+    public function testASwitchNothingIsStoredForIsStoredOnceItIsChanged(): void
+    {
+        $switches = [SecurityPolicy::TWO_FACTOR => true, SecurityPolicy::TWO_FACTOR_MANDATORY => false, self::SWITCH => false];
+        $this->assertSame($switches, $this->shown(null), 'the policy\'s defaults, and off');
+
+        $form = $this->switches();
+        $form->submit($this->displayed($form->createView()));
+        foreach (array_keys($switches) as $path) {
+            $this->assertNull($form->getData()[$path]->translate($this->locale())->getValueRaw(), $path.' was left as shown');
+        }
+
+        $form = $this->switches();
+        $form->submit($this->ticked([self::SWITCH]));
+        $this->assertFalse($form->getData()[SecurityPolicy::TWO_FACTOR]->translate($this->locale())->getValueRaw(), 'turned off');
+        $this->assertTrue($form->getData()[self::SWITCH]->translate($this->locale())->getValueRaw(), 'turned on');
+    }
+
+    public function testAStoredSwitchKeepsItsValue(): void
+    {
+        foreach ([true, false] as $value) {
+            $this->assertSame([SecurityPolicy::TWO_FACTOR => $value, SecurityPolicy::TWO_FACTOR_MANDATORY => $value, self::SWITCH => $value], $this->shown($value));
+
+            $form = $this->switches();
+            $form->submit($this->displayed($form->createView()));
+            foreach ($form->getData() as $path => $setting) {
+                $this->assertSame($value, $setting->translate($this->locale())->getValueRaw(), $path);
+            }
+        }
+        $this->shown(null);
+    }
+
+    public function testATranslatableSwitchIsStoredInEveryLanguageOnceOneChanges(): void
+    {
+        $this->shown(null);
+        $form = $this->switches(['translatable' => true]);
+        $form->submit($sent = $this->displayed($form->createView()));
+        $values = static fn (FormInterface $form): array => array_filter(array_map(static fn ($translation) => $translation->getValueRaw(), $form->getData()[self::SWITCH]->getTranslations()->toArray()), 'is_bool');
+        $this->assertSame([], $values($form));
+
+        $form = $this->switches(['translatable' => true]);
+        $form->submit(array_replace_recursive(\is_array($sent) ? $sent : [], ['intl' => [$this->locale() => ['_collection' => [str_replace('.', '-', self::SWITCH) => ['value' => '1']]]]]));
+        $stored = $values($form);
+        $this->assertTrue($stored[$this->locale()]);
+        unset($stored[$this->locale()]);
+        $this->assertNotContains(true, $stored);
+        $this->assertNotSame([], $stored, 'the other languages say off, and do not follow the one turned on');
+    }
+
+    /**
+     * The three switches as the page shows them, on a fresh kernel, once $value is stored for each (null: nothing).
+     *
+     * @return array<string, bool>
+     */
+    private function shown(?bool $value): array
+    {
+        self::ensureKernelShutdown();
+        self::bootKernel();
+        $bag = static::getContainer()->get('Base\\Service\\SettingBag');
+        foreach ([SecurityPolicy::TWO_FACTOR, SecurityPolicy::TWO_FACTOR_MANDATORY, self::SWITCH] as $path) {
+            $bag->set($path, $value);
+        }
+
+        $view = $this->switches()->createView();
+        $shown = [];
+        foreach ([SecurityPolicy::TWO_FACTOR, SecurityPolicy::TWO_FACTOR_MANDATORY, self::SWITCH] as $path) {
+            $shown[$path] = $view['unv'][$this->locale()]['_collection'][str_replace('.', '-', $path)]['value']->vars['checked'];
+        }
+
+        return $shown;
+    }
+
+    /** @param array<string, mixed> $options the options of the switch that is nobody's of omnibase's own */
+    private function switches(array $options = []): FormInterface
+    {
+        return static::getContainer()->get('form.factory')->create(LayoutSettingListType::class, null, [
+            'csrf_protection' => false,
+            'fields' => [
+                SecurityPolicy::TWO_FACTOR => ['form_type' => BooleanType::class],
+                SecurityPolicy::TWO_FACTOR_MANDATORY => ['form_type' => BooleanType::class],
+                self::SWITCH => ['form_type' => BooleanType::class] + $options,
+            ],
+        ]);
+    }
+
+    /**
+     * What a browser sends once only these switches are ticked.
+     *
+     * @param list<string> $paths
+     *
+     * @return array<string, mixed>
+     */
+    private function ticked(array $paths): array
+    {
+        $collection = [];
+        foreach ($paths as $path) {
+            $collection[str_replace('.', '-', $path)] = ['value' => '1'];
+        }
+
+        return ['unv' => [$this->locale() => ['_collection' => $collection]]];
     }
 
     /** The two settings stored, read by a fresh kernel (a form converts the SettingIntl it is given). */

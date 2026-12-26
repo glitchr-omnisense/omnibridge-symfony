@@ -7,6 +7,7 @@ use Base\Database\Mapping\MetadataManipulator as ClassMetadataManipulator;
 use Base\Entity\Layout\Setting;
 use Base\Entity\Layout\SettingIntl;
 use Base\Field\Type\AvatarType;
+use Base\Field\Type\BooleanType;
 use Base\Field\Type\DateTimePickerType;
 use Base\Field\Type\FileType;
 use Base\Field\Type\ImageType;
@@ -15,6 +16,8 @@ use Base\Form\Common\AbstractType;
 use Base\Form\FormTypes;
 use Base\Service\Localizer;
 use Base\Service\LocalizerInterface;
+use Base\Service\ParameterBagInterface;
+use Base\Service\SecurityPolicy;
 use Base\Service\SettingBag;
 use Base\Service\SettingBagInterface;
 use Omnibridge\Persistence\UnitOfWork;
@@ -43,9 +46,19 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
 
     protected ClassMetadataManipulator $classMetadataManipulator;
 
-    /** @param UnitOfWork|null $unitOfWork the persistence chosen, which reads again the settings a refused form wrote on */
-    public function __construct(SettingBag $settingBag, Localizer $localizer, ClassMetadataManipulator $classMetadataManipulator, private readonly ?UnitOfWork $unitOfWork = null)
-    {
+    /**
+     * @param UnitOfWork|null            $unitOfWork     the persistence chosen, which reads again the settings a refused form wrote on
+     * @param SecurityPolicy|null        $securityPolicy the account security in force while its switches have no stored value
+     * @param ParameterBagInterface|null $parameterBag   the access restriction in force while its switches have none
+     */
+    public function __construct(
+        SettingBag $settingBag,
+        Localizer $localizer,
+        ClassMetadataManipulator $classMetadataManipulator,
+        private readonly ?UnitOfWork $unitOfWork = null,
+        private readonly ?SecurityPolicy $securityPolicy = null,
+        private readonly ?ParameterBagInterface $parameterBag = null,
+    ) {
         $this->settingBag = $settingBag;
         $this->localizer = $localizer;
         $this->classMetadataManipulator = $classMetadataManipulator;
@@ -107,7 +120,11 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
         // listener at the end of this method for what it is for.
         $storedUploads = [];
 
-        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($options, &$storedUploads) {
+        // What each setting nothing is stored for is shown as, by its path:
+        // the value in force of a switch, else off. See the last listener.
+        $shownUnstored = [];
+
+        $builder->addEventListener(FormEvents::PRE_SET_DATA, function (FormEvent $event) use ($options, &$storedUploads, &$shownUnstored) {
             $settingBag = [];
 
             $formattedFields = $this->getFormattedData($options['fields']);
@@ -195,9 +212,16 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
                 $isTranslatable = $fieldOptions['translatable'] ?? false;
                 $fieldOptions = array_key_removes($fieldOptions, 'translatable');
 
+                $translations = $setting->getTranslations();
+                if (!$this->isStored($translations)) {
+                    if (FormTypes::in($fieldOptions['form_type'], [BooleanType::class, CheckboxType::class]) && null !== $inForce = $this->inForce($field)) {
+                        $fieldOptions += ['data' => $inForce];
+                    }
+                    $shownUnstored[$field] = $fieldOptions['data'] ?? false;
+                }
+
                 $fields['value'][$formattedField] = $fieldOptions;
 
-                $translations = $setting->getTranslations();
                 foreach ($translations as $locale => $settingTranslation) {
                     $settingValue = $settingTranslation->getValue();
 
@@ -291,6 +315,66 @@ class LayoutSettingListType extends AbstractType implements DataMapperInterface
                 $stored['translation']->setValue($stored['raw']);
             }
         });
+
+        // A switch nothing is stored for, sent back as it was shown, is still
+        // stored nowhere.
+        //
+        // An unticked box sends nothing, and reads as false: saving the page
+        // without touching it stored "off" for every switch it draws, those
+        // that are on by default included - two-factor authentication and
+        // passkeys were taken from every account by a superadmin correcting
+        // the site's title. A stored value always wins: a switch turned off is
+        // stored off, and stays so (mapFormsToData()).
+        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event) use (&$shownUnstored) {
+            $settings = $event->getData();
+            foreach ($shownUnstored as $path => $shown) {
+                $setting = \is_array($settings) ? $settings[$path] ?? null : null;
+                if (!\is_bool($shown) || !$setting instanceof Setting) {
+                    continue;
+                }
+
+                // One language changed: each says its own value from then on.
+                $sent = array_filter($setting->getTranslations()->toArray(), static fn (SettingIntl $translation): bool => null !== $translation->getValueRaw());
+                foreach ($sent as $translation) {
+                    if ($shown !== $translation->getValueRaw()) {
+                        continue 2;
+                    }
+                }
+                foreach ($sent as $translation) {
+                    $translation->setValue(null);
+                }
+            }
+        });
+    }
+
+    /**
+     * What holds while a switch has no stored value, for those of omnibase's own that may then be on; null for the
+     * others, which are off. SecurityPolicy answers its defaults (the rest of the account security is off by default),
+     * the configuration the access restriction.
+     */
+    private function inForce(string $path): ?bool
+    {
+        $restriction = 'base.settings.access_restriction.';
+
+        return match ($path) {
+            SecurityPolicy::TWO_FACTOR => $this->securityPolicy?->isTwoFactorAvailable(),
+            SecurityPolicy::PASSKEYS => $this->securityPolicy?->arePasskeysAvailable(),
+            $restriction.'public_access', $restriction.'user_access', $restriction.'admin_access' => null === $this->parameterBag ? null
+                : filter_var($this->parameterBag->get('base.access_restriction.'.substr($path, \strlen($restriction))), \FILTER_VALIDATE_BOOLEAN),
+            default => null,
+        };
+    }
+
+    /** @param iterable<SettingIntl> $translations */
+    private function isStored(iterable $translations): bool
+    {
+        foreach ($translations as $translation) {
+            if (null !== $translation->getValueRaw()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

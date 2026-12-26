@@ -11,6 +11,16 @@
   in the request could write them. What was typed is still shown again. Every page built on the form has it, an
   application's own copy of the controller included.
 
+- `LayoutSettingListType`: a settings page saved untouched no longer stores "off" for the switches nothing is stored
+  for. An unticked box reads as false, so the first save of the page by a superadministrator turned two-factor
+  authentication and passkeys, on by default, off for every account.
+  - Such a switch is shown as what holds: `SecurityPolicy`'s default for two-factor authentication and passkeys, the
+    configuration (`base.access_restriction`) for the three access switches; the others are off, as before.
+  - Sent back as it was shown, it is still stored nowhere. Changed, it is stored, off as well as on.
+  - A stored value always wins and is saved as before. A site where "off" was stored by such a save shows it off:
+    tick the box again if nobody meant it.
+  - It holds for every switch of every section, and for an application's own copy of the settings controller.
+
 - `FormMapping`: the null check on the collection's property is gone. A null holder leaves no owner either, and the
   `is_object()` check before it already returns; PHPStan 2.4.1 reported the check as always false. No behaviour change.
   omnisense/omnibase can then drop its phpstan-bridges-baseline entry for it.
