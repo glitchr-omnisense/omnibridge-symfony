@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [3.5.2]
 
 - `Base\Controller\UX\DropzoneController` is registered: a file field's drop zone (several files, or `FileType`'s
   `dropzone` option) answered 500 at every file.
