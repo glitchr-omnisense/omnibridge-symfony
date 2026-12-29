@@ -131,6 +131,12 @@ A site's configuration names no class of omnibase: `Base\DependencyInjection\Hos
 `base.security` (`firewall`, `rescue`, `sign_in`, `access_token`, `provider`, `role_hierarchy`, `access_control`),
 what security.yaml, doctrine.yaml, framework.yaml and webauthn.yaml used to name (tests/HostConfigurationTest).
 
+With web-auth/webauthn-symfony-bundle 5.4 or later, it serves the passkeys' pages on the bundle's helpers, in place of the
+firewall's `webauthn:` and of `webauthn.yaml`'s profiles, which the bundle deprecates: `Base\Security\PasskeyAuthenticator`
+on the visitors' firewall, `Base\Controller\PasskeyController`, `Base\Controller\Client\UserPasskeyController`
+(tests/PasskeyCeremoniesTest; omnibase's PasskeyHttpTest). They stand aside where the site still configures the bundle's
+own (`HostConfiguration::passkeys()`). omnibase's manual, "Account security", says what a site takes out.
+
 ## The framework packages
 
 composer.json requires what omnibase's Symfony side needs, so that the core does not: PHP 8.2 or

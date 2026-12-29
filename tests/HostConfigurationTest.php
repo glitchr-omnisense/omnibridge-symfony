@@ -274,4 +274,88 @@ final class HostConfigurationTest extends TestCase
         self::assertSame([], $configs[0]['creation_profiles'] ?? null);
         self::assertSame(['default' => ['rp' => ['id' => 'example.org']]], $configs[1]['creation_profiles'] ?? null, 'the site\'s profiles as it wrote them');
     }
+
+    /**
+     * The passkeys' pages omnibase serves, on what the site still writes: its own endpoints stay its own, omnibase's take
+     * their place once they are taken out.
+     *
+     * @param array<string, mixed>       $firewall the visitors' firewall's
+     * @param array<string, mixed>       $webauthn
+     * @param array{sign_in: bool, register: bool} $served
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('passkeyConfigurations')]
+    public function testThePasskeysPagesOmnibaseServes(array $firewall, array $webauthn, ?string $signIn, array $served): void
+    {
+        $builder = self::withWebauthn();
+        $builder->loadFromExtension('security', ['firewalls' => ['assets' => ['security' => false], 'main' => $firewall]]);
+        $builder->loadFromExtension('webauthn', $webauthn);
+        if (null !== $signIn) {
+            $builder->loadFromExtension('base', ['security' => ['sign_in' => $signIn]]);
+        }
+        HostConfiguration::prepend($builder, false);
+
+        self::assertSame($served, $builder->getParameter(HostConfiguration::PASSKEY_PAGES));
+        $security = $builder->getExtensionConfig('security')[0] ?? null;
+        self::assertIsArray($security);
+        self::assertIsArray($security['firewalls'] ?? null);
+        self::assertIsArray($security['firewalls']['main'] ?? null);
+        self::assertSame($served['sign_in'], \in_array(HostConfiguration::PASSKEY_SIGN_IN, (array) ($security['firewalls']['main']['custom_authenticators'] ?? []), true), 'its authenticator is on the visitors\' firewall with its page, not without');
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, array<string, mixed>, ?string, array{sign_in: bool, register: bool}}> */
+    public static function passkeyConfigurations(): iterable
+    {
+        $both = ['sign_in' => true, 'register' => true];
+        $none = ['sign_in' => false, 'register' => false];
+        $profiles = ['creation_profiles' => ['default' => ['rp' => ['id' => 'example.org']]], 'request_profiles' => ['default' => ['rp_id' => 'example.org']]];
+
+        yield 'nothing written' => [['pattern' => '^/'], [], null, $both];
+        yield 'the profiles left in place' => [['pattern' => '^/'], $profiles, null, $both];
+        yield 'the bundle\'s firewall' => [['webauthn' => ['registration' => ['routes' => ['options_path' => '/x']]]], $profiles, null, $none];
+        yield 'the bundle\'s firewall, by its defaults' => [['webauthn' => null], [], null, $none];
+        yield 'the bundle\'s firewall, off' => [['webauthn' => false], [], null, $both];
+        yield 'the bundle\'s controllers' => [[], ['controllers' => ['creation' => ['settings' => ['options_path' => '/x']]]], null, ['sign_in' => true, 'register' => false]];
+        yield 'the bundle\'s controllers, off' => [[], ['controllers' => ['enabled' => false]], null, $both];
+        yield 'omniauth' => [[], [], HostConfiguration::OMNIAUTH, ['sign_in' => false, 'register' => true]];
+        yield 'omniauth and the bundle\'s controllers' => [[], ['controllers' => ['creation' => []]], HostConfiguration::OMNIAUTH, $none];
+        yield 'a firewall without security' => [['security' => false], [], null, $none];
+    }
+
+    public function testNoPasskeyPageWithoutWebauthnBundleNorAVisitorsFirewall(): void
+    {
+        $none = ['sign_in' => false, 'register' => false];
+        $builder = new \Symfony\Component\DependencyInjection\ContainerBuilder();
+        $builder->prependExtensionConfig('security', ['firewalls' => ['main' => []]]);
+        self::assertSame($none, HostConfiguration::passkeys($builder, HostConfiguration::DEFAULTS));
+
+        $builder = self::withWebauthn();
+        self::assertSame($none, HostConfiguration::passkeys($builder, HostConfiguration::DEFAULTS), 'no security');
+        $builder->loadFromExtension('security', ['firewalls' => ['visitors' => []]]);
+        self::assertSame($none, HostConfiguration::passkeys($builder, HostConfiguration::DEFAULTS), 'no firewall of that name');
+        self::assertSame($none, HostConfiguration::passkeys($builder, ['firewall' => null] + HostConfiguration::DEFAULTS), 'none wired by omnibase');
+        self::assertSame(['sign_in' => true, 'register' => true], HostConfiguration::passkeys($builder, ['firewall' => 'visitors'] + HostConfiguration::DEFAULTS));
+    }
+
+    private static function withWebauthn(): \Symfony\Component\DependencyInjection\ContainerBuilder
+    {
+        $builder = new \Symfony\Component\DependencyInjection\ContainerBuilder();
+        foreach (['base', 'security', 'webauthn'] as $alias) {
+            $builder->registerExtension(new class($alias) extends \Symfony\Component\DependencyInjection\Extension\Extension {
+                public function __construct(private readonly string $alias)
+                {
+                }
+
+                public function load(array $configs, \Symfony\Component\DependencyInjection\ContainerBuilder $container): void
+                {
+                }
+
+                public function getAlias(): string
+                {
+                    return $this->alias;
+                }
+            });
+        }
+
+        return $builder;
+    }
 }

@@ -3,6 +3,8 @@
 namespace Base\DependencyInjection;
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * What a site's configuration no longer writes: the classes omnibase gives Symfony's security, Doctrine, the framework
@@ -20,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  *
  * A site's security.yaml then names no class: no user_checker, entry_point, custom_authenticators, token_handler;
  * its doctrine.yaml no naming_strategy nor class_metadata_factory_name; its framework.yaml no error_controller; its
- * webauthn.yaml no repository.
+ * webauthn.yaml no repository, no profile, and its firewall no `webauthn:` (passkeys()).
  */
 final class HostConfiguration
 {
@@ -47,6 +49,9 @@ final class HostConfiguration
     public const REPOSITORY_FACTORY = 'Omnibridge\Doctrine\Omnibase\RepositoryFactory';
     public const PASSKEYS = 'Base\Repository\User\PasskeyRepository';
     public const PASSKEY_USERS = 'Base\Security\WebauthnUserEntityRepository';
+    public const PASSKEY_SIGN_IN = 'Base\Security\PasskeyAuthenticator';
+    /** What passkeys() answered, kept from prepend() for the services and the routes that follow from it. */
+    public const PASSKEY_PAGES = 'base.passkey_pages';
 
     /**
      * The options of `base.security` this class reads, in the node format of the core's schema (Base\Options): the
@@ -94,6 +99,7 @@ final class HostConfiguration
     public static function prepend(ContainerBuilder $builder, bool $doctrine): void
     {
         $options = self::options($builder);
+        $builder->setParameter(self::PASSKEY_PAGES, self::passkeys($builder, $options));
         if ($builder->hasExtension('security')) {
             if ([] !== $security = self::security($builder, $options, $doctrine)) {
                 $builder->prependExtensionConfig('security', $security);
@@ -144,6 +150,7 @@ final class HostConfiguration
         }
 
         $omniauth = self::OMNIAUTH === $options['sign_in'];
+        $passkeys = self::passkeys($builder, $options)['sign_in'];
         $firewalls = [];
         foreach ($declared as $name => $firewall) {
             $firewalls[$name] = [];
@@ -153,7 +160,7 @@ final class HostConfiguration
             if ($name === $options['firewall']) {
                 $firewalls[$name] = [
                     'user_checker' => self::USER_CHECKER,
-                    'custom_authenticators' => $omniauth ? [self::OMNIAUTH_AUTHENTICATOR] : [self::RESCUE, self::SIGN_IN],
+                    'custom_authenticators' => $omniauth ? [self::OMNIAUTH_AUTHENTICATOR] : [self::RESCUE, self::SIGN_IN, ...($passkeys ? [self::PASSKEY_SIGN_IN] : [])],
                     'entry_point' => self::SIGN_IN,
                 ];
                 if ($options['access_token']) {
@@ -188,6 +195,85 @@ final class HostConfiguration
         }
 
         return $security;
+    }
+
+    /**
+     * The passkeys' pages omnibase serves itself, on WebauthnBundle's helpers (5.4): signing in with one, on the visitors'
+     * firewall (PasskeyAuthenticator, PasskeyController), and adding one in the account's settings
+     * (UserPasskeyController).
+     *
+     * A site that still declares the bundle's own endpoints, which the bundle deprecates, keeps them as they are: the
+     * `webauthn:` of a firewall (both pages), the `controllers:` of its webauthn.yaml (the settings' one). Taken out,
+     * omnibase's are at the same addresses. One that signs in through omniauth signs in with a passkey there.
+     *
+     * @param array{firewall: ?string, sign_in: ?string, ...} $options
+     *
+     * @return array{sign_in: bool, register: bool}
+     */
+    public static function passkeys(ContainerBuilder $builder, array $options): array
+    {
+        $none = ['sign_in' => false, 'register' => false];
+        // @phpstan-ignore function.alreadyNarrowedType (analysed with the bundle's 5.4: its 5.3 has no such class)
+        if (!$builder->hasExtension('webauthn') || !method_exists('Webauthn\Bundle\Service\WebauthnRequestOptionsBuilder', 'withScope')) {
+            return $none;
+        }
+
+        $visitors = false;
+        foreach ($builder->getExtensionConfig('security') as $config) {
+            foreach (\is_array($config['firewalls'] ?? null) ? $config['firewalls'] : [] as $name => $firewall) {
+                if (self::declares($firewall, 'webauthn')) {
+                    return $none;
+                }
+                $visitors = $visitors || ($name === $options['firewall'] && false !== ($firewall['security'] ?? true));
+            }
+        }
+        $endpoints = array_filter($builder->getExtensionConfig('webauthn'), static fn (mixed $config): bool => self::declares($config, 'controllers'));
+
+        return ['sign_in' => $visitors && self::OMNIAUTH !== $options['sign_in'], 'register' => $visitors && [] === $endpoints];
+    }
+
+    /** Is this section written and on? Symfony reads `key: ~` as on, `key: false` and `key: { enabled: false }` as off. */
+    private static function declares(mixed $config, string $key): bool
+    {
+        return \is_array($config) && \array_key_exists($key, $config) && false !== $config[$key] && false !== ($config[$key]['enabled'] ?? true);
+    }
+
+    /** The services of the passkeys' pages omnibase serves (passkeys()): none where it serves neither. */
+    public static function passkeyPages(ContainerBuilder $container): void
+    {
+        $pages = $container->hasParameter(self::PASSKEY_PAGES) ? $container->getParameter(self::PASSKEY_PAGES) : [];
+        $container->setParameter(self::PASSKEY_PAGES, $pages);
+        if (!\is_array($pages) || [] === array_filter($pages)) {
+            return;
+        }
+
+        $ceremonies = 'Omnibridge\Symfony\Omnibase\PasskeyCeremonies';
+        $policy = new Reference('Base\Service\SecurityPolicy');
+        $container->register($ceremonies, $ceremonies)->setArguments([
+            new Reference('Webauthn\Bundle\Service\WebauthnOptionsResponse'),
+            new Reference('Webauthn\Bundle\Service\WebauthnResponseVerifier'),
+            // The bundle's aliases of credential_repository and user_repository: a site's own, where it names them.
+            new Reference('Webauthn\Bundle\Repository\CredentialRecordRepositoryInterface'),
+            new Reference('Webauthn\Bundle\Repository\PublicKeyCredentialUserEntityRepositoryInterface'),
+            '%env(default::RELYING_PARTY_ID)%',
+            new Reference('translator', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+        ]);
+        $controllers = [];
+        if ($pages['sign_in'] ?? false) {
+            $container->register(self::PASSKEY_SIGN_IN, self::PASSKEY_SIGN_IN)->setArguments([new Reference($ceremonies), new Reference(self::USERS), $policy]);
+            $controllers['Base\Controller\PasskeyController'] = [new Reference($ceremonies), $policy];
+        }
+        if ($pages['register'] ?? false) {
+            $controllers['Base\Controller\Client\UserPasskeyController'] = [new Reference($ceremonies), $policy, new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE)];
+        }
+        foreach ($controllers as $controller => $arguments) {
+            $container->register($controller, $controller)
+                ->setArguments($arguments)
+                ->setPublic(true)
+                ->addTag('controller.service_arguments')
+                ->addTag('container.service_subscriber')
+                ->addMethodCall('setContainer', [new Reference('Psr\Container\ContainerInterface')]);
+        }
     }
 
     /** base.router.fallback: the service answering the route names this host lacks, given to the Urls and Routes adapters. */

@@ -189,6 +189,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
 
     // The routes of omnibase's controllers, this package's and the core's (`type: omnibase`, step F6).
     $services->set('Base\Routing\Loader\ControllerLoader')
+        ->args([null, '%'.\Base\DependencyInjection\HostConfiguration::PASSKEY_PAGES.'%'])
         ->tag('routing.loader');
 
     // Compiles+persists the settings snapshot at warmup so the first request after a

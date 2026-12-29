@@ -3,8 +3,10 @@
 namespace Base\Routing\Loader;
 
 use Base\BaseBundle;
+use Base\DependencyInjection\HostConfiguration;
 use Symfony\Component\Config\Loader\Loader;
 use Symfony\Component\Config\Resource\DirectoryResource;
+use Symfony\Component\DependencyInjection\Config\ContainerParametersResource;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -26,15 +28,29 @@ class ControllerLoader extends Loader
 {
     public const TYPE = 'omnibase';
 
+    /** The controllers of the passkeys' pages, by the page's name in Base\DependencyInjection\HostConfiguration::passkeys(). */
+    private const PASSKEY_PAGES = ['sign_in' => 'PasskeyController.php', 'register' => 'UserPasskeyController.php'];
+
+    /** @param array<string, bool> $passkeyPages the passkeys' pages omnibase serves on this site: the others' routes are left out */
+    public function __construct(?string $env = null, private readonly array $passkeyPages = [])
+    {
+        parent::__construct($env);
+    }
+
     public function load(mixed $resource, ?string $type = null): RouteCollection
     {
         $routes = new RouteCollection();
         foreach (self::files() as $file) {
-            $routes->addCollection($this->import($file, 'attribute'));
+            $page = array_search(basename($file), self::PASSKEY_PAGES, true);
+            if (false === $page || ($this->passkeyPages[$page] ?? false)) {
+                $routes->addCollection($this->import($file, 'attribute'));
+            }
         }
         foreach (self::directories() as $directory) {
             $routes->addResource(new DirectoryResource($directory, '/\.php$/'));
         }
+        // Another answer (the lines taken out of security.yaml): the routes are read again, not kept from the cache.
+        $routes->addResource(new ContainerParametersResource([HostConfiguration::PASSKEY_PAGES => $this->passkeyPages]));
 
         return $routes;
     }

@@ -3,8 +3,8 @@
 namespace Base\Security;
 
 use Base\Request\Rule\EntryPoint;
-use App\Enum\UserRole;
 use Base\Repository\Users;
+use Omnibridge\Symfony\Omnibase\AccountArrival;
 use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
 use Base\Entity\User\Connection;
 use Base\Routing\AdvancedRouterInterface;
@@ -126,25 +126,7 @@ class LoginFormAuthenticator extends AbstractLoginFormAuthenticator
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
     {
         // Update client information
-        if (($user = $token->getUser())) {
-
-            // A role the application's UserRole enum no longer knows is dropped
-            // from the account's own roles - the `roles` column, getOwnRoles().
-            // Never from getRoles(): it adds the roles of the account's groups,
-            // which are free names (ROLE_PRACTITIONER, ROLE_SECRETARY...), are
-            // not stored on the account and are not this method's to take away.
-            $ownRoles = $user->getOwnRoles();
-            $knownRoles = array_values(array_intersect($ownRoles, UserRole::getPermittedValues()));
-            if (count($knownRoles) !== count($ownRoles)) {
-                $user->setRoles($knownRoles);
-            }
-
-            $user->setTimezone();
-            $user->setLocale();
-            $user->kick(0);
-
-            $this->userRepository->flush();
-        }
+        AccountArrival::update($token->getUser(), $this->userRepository);
 
         //
         // Check if target path provided via $_POST..

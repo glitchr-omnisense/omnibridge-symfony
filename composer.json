@@ -62,7 +62,8 @@
         "symfony/http-client": "^6.4|^7.0|^8.0",
         "symfony/lock": "^7.0|^8.0",
         "symfony/rate-limiter": "^7.0|^8.0",
-        "symfony/translation": "^6.0|^7.0|^8.0"
+        "symfony/translation": "^6.0|^7.0|^8.0",
+        "web-auth/webauthn-symfony-bundle": "^5.4"
     },
     "conflict": {
         "omnisense/omnibase": "<7.3",
@@ -84,6 +85,7 @@
         "symfony/monolog-bundle": "Monolog's handlers and channels, MonologBundle registered by the application (^3.8|^4.0): omnibase's services log through psr/log's LoggerInterface, whatever answers it, and none needs MonologBundle's services with omnisense/omnibase 5.0 (SpamChecker makes monolog.http_client's client itself where it is not there); with it, the demo environment's messages go to the channel `demo`",
         "symfony/asset": "RouterUrls::asset() through the application's asset packages (assets.packages); without it, the path as it is",
         "omnisense/contracts": "the rate limiter bound to omnisense/contracts' RateLimiterInterface: omnisense/contracts' RateLimiterInterface (the usage policies' limits and waits of the omni families' providers) over symfony/rate-limiter, with it",
+        "web-auth/webauthn-symfony-bundle": "omnibase's passkeys on omnibase's own sign-in: signing in with one and adding one in the settings, served by this package on its helpers (^5.4), with no `webauthn:` in the site's firewall and no profile in its webauthn.yaml",
         "symfony/rate-limiter": "the rate limiter bound to omnisense/contracts' RateLimiterInterface: a provider policy's limits counted by Symfony's rate limiter, each a fixed window over the application's storage (a CacheStorage on a shared pool: every process counts together), with omnisense/contracts; symfony/lock keeps two processes from counting one window at once"
     },
     "autoload": {

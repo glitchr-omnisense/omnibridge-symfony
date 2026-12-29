@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.6.0]
+
+- Signing in with a passkey, and adding one in the settings, without WebauthnBundle's `webauthn:` firewall nor its
+  `creation_profiles` and `request_profiles`: the bundle deprecates them (5.2, 5.4) and removes them in its 6.0. This
+  package serves the four addresses itself, the same ones, on the bundle's helpers (5.4 or later):
+  `Base\Security\PasskeyAuthenticator` on the visitors' firewall, `Base\Controller\PasskeyController`,
+  `Base\Controller\Client\UserPasskeyController`.
+  - A site takes the lines out, and has nothing to write in their place; `RELYING_PARTY_ID` is still the domain the
+    passkeys are made for, and the passkeys already kept go on signing in.
+  - A site that keeps the lines runs as before: with a firewall's `webauthn:`, none of this is there; with
+    `webauthn.yaml`'s `controllers`, or a sign-in through omniauth, the settings' or the sign-in's part is not.
+  - It is a sign-in as the form's: the user checker is asked before and after (banned, locked, disabled), the tries are
+    limited by `login_throttling`, the account is brought up to date. No second factor after it, as before: the device
+    verifies the person, which is now required and no longer preferred.
+  - Adding a passkey from the settings works: the bundle's endpoint refused every account. `PasskeyCeremoniesTest`,
+    `HostConfigurationTest`; omnibase's `PasskeyHttpTest`.
+
 ## [3.5.2]
 
 - `Base\Controller\UX\DropzoneController` is registered: a file field's drop zone (several files, or `FileType`'s

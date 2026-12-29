@@ -90,6 +90,8 @@ class BaseExtension extends AbstractBaseExtension implements PrependExtensionInt
                 ->setArguments([new Reference(HostConfiguration::USERS)])
                 ->setPublic(true);
         }
+        // Signing in with a passkey and adding one, where the site leaves them to omnibase.
+        HostConfiguration::passkeyPages($container);
 
         // What a service whose class is one of the core's interfaces is tagged with: the core's `autoconfigure` registry
         // (Base\Discovery), compiled here - Symfony reads it before any compiler pass.
